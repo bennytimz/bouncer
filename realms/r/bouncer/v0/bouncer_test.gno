@@ -25,6 +25,7 @@ func reset() {
 	requests = avl.NewTree()
 	openByRequester = avl.NewTree()
 	openRequests = avl.NewTree()
+	requestID = 0
 	records = avl.NewTree()
 	byAuthor = avl.NewTree()
 	families = avl.NewTree()

@@ -1,4 +1,5 @@
-// Command bouncer scans Gno packages for security issues.
+// Command bouncer scans Gno packages for security issues, proves what it
+// finds, and runs the scanner bot.
 //
 //	bouncer scan [-format json|text] <dir>
 package main
@@ -21,6 +22,7 @@ const usage = `usage: bouncer <command> [flags]
 commands:
   scan [-format json|text] <dir>   scan the Gno package in dir
   prove [flags] <dir>              scan, then run generated exploits for each finding
+  bot <prepare|submit|once>        the scanner bot: serve open scan requests
 `
 
 func main() {
@@ -37,6 +39,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return scan(args[1:], stdout, stderr)
 	case "prove":
 		return proveCmd(args[1:], stdout, stderr)
+	case "bot":
+		return botCmd(args[1:], stdout, stderr)
 	case "-h", "-help", "--help", "help":
 		fmt.Fprint(stdout, usage)
 		return 0

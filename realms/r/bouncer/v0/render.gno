@@ -206,7 +206,7 @@ func renderFinding(b *strings.Builder, n int, f Finding) {
 		}
 		b.WriteString(".\n\n")
 		if f.Exploit != "" {
-			b.WriteString("Attacker realm:\n\n" + sanitize.LanguageCodeBlock("go", f.Exploit) + "\n\n")
+			b.WriteString("Attacker realm (lines that print Bouncer's evidence markers are left out; the full report has the exact source):\n\n" + sanitize.LanguageCodeBlock("go", f.Exploit) + "\n\n")
 		}
 		if f.Before != "" || f.After != "" {
 			b.WriteString("<gno-columns>\n\n**Before the attack**\n\n" + sanitize.CodeBlock(f.Before) +

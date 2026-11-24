@@ -1,0 +1,430 @@
+// Package bot is the scanner bot. It works in two stages so that untrusted
+// code never runs next to the signing key:
+//
+//   - Prepare reads open scan requests from the registry, fetches each
+//     package's source from the chain, scans and proves it, and writes a
+//     plan (plus the full report) into a work directory. It needs no key.
+//   - Submit reads the plans and sends the transactions: Attest and
+//     AddDetail for a scanned package, CloseRequest for one that could not
+//     be scanned. It runs no package code.
+package bot
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"regexp"
+	"sort"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/bennytimz/bouncer/internal/chain"
+	"github.com/bennytimz/bouncer/internal/parse"
+	"github.com/bennytimz/bouncer/internal/prove"
+	"github.com/bennytimz/bouncer/internal/report"
+	"github.com/bennytimz/bouncer/internal/rules"
+)
+
+// Limits that mirror the registry realm's.
+const (
+	maxFindings    = 64
+	maxNoteLen     = 280
+	maxSnippetLen  = 1500
+	maxAttackLen   = 200
+	maxExploitLen  = 6000
+	maxEvidenceLen = 1500
+	maxDetailBytes = 32000
+)
+
+// Plan is what Submit will do for one request.
+type Plan struct {
+	RequestID  string      `json:"request_id"`
+	PkgPath    string      `json:"pkgpath"`
+	Action     string      `json:"action"` // "attest" or "close"
+	Note       string      `json:"note,omitempty"`
+	Attest     *AttestArgs `json:"attest,omitempty"`
+	Details    []Detail    `json:"details,omitempty"`
+	ReportFile string      `json:"report_file,omitempty"` // relative to the work dir
+}
+
+// AttestArgs are the arguments of the registry's Attest.
+type AttestArgs struct {
+	SourceHash     string `json:"source_hash"`
+	ScannerVersion string `json:"scanner_version"`
+	RulesetHash    string `json:"ruleset_hash"`
+	Toolchain      string `json:"toolchain"`
+	ReportHash     string `json:"report_hash"`
+	ReportURI      string `json:"report_uri"`
+	Findings       string `json:"findings"`
+	DirectAtRisk   int    `json:"direct_at_risk"`
+	IndirectAtRisk int    `json:"indirect_at_risk"`
+	Unverified     int    `json:"unverified"`
+}
+
+// Detail is one AddDetail call.
+type Detail struct {
+	Index   int    `json:"index"`
+	Snippet string `json:"snippet"`
+	Attack  string `json:"attack,omitempty"`
+	Exploit string `json:"exploit,omitempty"`
+	Before  string `json:"before,omitempty"`
+	After   string `json:"after,omitempty"`
+}
+
+// Result records what Submit did, so a rerun skips finished plans.
+type Result struct {
+	AttestationID string   `json:"attestation_id,omitempty"`
+	Closed        bool     `json:"closed,omitempty"`
+	Errors        []string `json:"errors,omitempty"`
+}
+
+// PrepareConfig configures Prepare.
+type PrepareConfig struct {
+	Client        *chain.Client
+	Registry      string // registry realm path
+	WorkDir       string
+	ReportURLBase string // the report is published at <base>/<hash>.json
+	Toolchain     string // gno version the exploits run on
+	Limit         int    // requests per run
+	Prove         prove.Options
+	Log           io.Writer
+}
+
+// Request is an open scan request.
+type Request struct {
+	ID      string
+	PkgPath string
+}
+
+var (
+	pkgPathRe = regexp.MustCompile(`^gno\.land/[rp]/[a-z0-9_]+(/[a-z0-9_]+)+$`)
+	idRe      = regexp.MustCompile(`^[0-9]{1,19}$`)
+	uriRe     = regexp.MustCompile(`^(ipfs://|https://)[A-Za-z0-9./_~-]+$`)
+)
+
+// ParseRequests decodes the registry's OpenRequestsText output.
+func ParseRequests(s string) ([]Request, error) {
+	var out []Request
+	for _, line := range strings.Split(strings.TrimSpace(s), "\n") {
+		if line == "" {
+			continue
+		}
+		id, path, ok := strings.Cut(line, " ")
+		if !ok || !idRe.MatchString(id) || !pkgPathRe.MatchString(path) {
+			return nil, fmt.Errorf("bad request line %q", line)
+		}
+		out = append(out, Request{ID: id, PkgPath: path})
+	}
+	return out, nil
+}
+
+// Prepare writes a plan for each open request (up to Limit) and returns them.
+func Prepare(ctx context.Context, cfg PrepareConfig) ([]Plan, error) {
+	if !uriRe.MatchString(cfg.ReportURLBase + "/x.json") {
+		return nil, fmt.Errorf("report URL base %q must be https:// or ipfs:// with plain path characters", cfg.ReportURLBase)
+	}
+	if cfg.Limit <= 0 {
+		cfg.Limit = 5
+	}
+	text, err := cfg.Client.EvalString(ctx, cfg.Registry, "OpenRequestsText("+strconv.Itoa(cfg.Limit)+")")
+	if err != nil {
+		return nil, fmt.Errorf("reading open requests: %w", err)
+	}
+	reqs, err := ParseRequests(text)
+	if err != nil {
+		return nil, err
+	}
+	var plans []Plan
+	attesting := map[string]bool{} // one Attest closes every request for its path
+	for _, rq := range reqs {
+		if attesting[rq.PkgPath] {
+			logf(cfg.Log, "request %s: %s is already being attested in this run", rq.ID, rq.PkgPath)
+			continue
+		}
+		logf(cfg.Log, "request %s: %s", rq.ID, rq.PkgPath)
+		p := prepareOne(ctx, cfg, rq)
+		if p.Action == "attest" {
+			attesting[rq.PkgPath] = true
+		}
+		if err := writeJSON(filepath.Join(cfg.WorkDir, "plans", rq.ID+".json"), p); err != nil {
+			return plans, err
+		}
+		logf(cfg.Log, "request %s: %s %s", rq.ID, p.Action, p.Note)
+		plans = append(plans, p)
+	}
+	return plans, nil
+}
+
+func prepareOne(ctx context.Context, cfg PrepareConfig, rq Request) Plan {
+	closeWith := func(note string) Plan {
+		return Plan{RequestID: rq.ID, PkgPath: rq.PkgPath, Action: "close", Note: clipNote(note)}
+	}
+	src := filepath.Join(cfg.WorkDir, "src", rq.ID)
+	if err := os.RemoveAll(src); err != nil {
+		return closeWith("internal error: " + err.Error())
+	}
+	if _, err := cfg.Client.FetchPackage(ctx, rq.PkgPath, src); err != nil {
+		return closeWith("Could not fetch the package source from the chain: " + err.Error())
+	}
+	pkg, err := parse.LoadDir(src)
+	if err != nil {
+		return closeWith("Could not parse the package: " + err.Error())
+	}
+	findings := rules.Run(pkg, rules.All())
+	sourceHash, rulesetHash := report.SourceHash(pkg), rules.RulesetHash()
+	latest, err := cfg.Client.EvalString(ctx, cfg.Registry, "LatestHashes("+strconv.Quote(rq.PkgPath)+")")
+	if err != nil {
+		return closeWith("Could not read the latest attestation: " + err.Error())
+	}
+	if latest == sourceHash+" "+rulesetHash {
+		return closeWith("Unchanged since its latest attestation: same source, same rules.")
+	}
+	proved, err := prove.Prove(ctx, pkg, findings, cfg.Prove)
+	if err != nil {
+		return closeWith("The prover could not run: " + err.Error())
+	}
+	full := report.FullReport{
+		Package:        rq.PkgPath,
+		SourceHash:     sourceHash,
+		ScannerVersion: rules.ScannerVersion,
+		RulesetHash:    rulesetHash,
+		Toolchain:      cfg.Toolchain,
+		Files:          pkg.FileNames(),
+		Findings:       proved.Findings,
+		Disclaimer:     report.Disclaimer,
+	}
+	body, err := full.JSON()
+	if err != nil {
+		return closeWith("internal error: " + err.Error())
+	}
+	hash := report.Hash(body)
+	reportFile := filepath.ToSlash(filepath.Join("reports", hash+".json"))
+	if err := os.MkdirAll(filepath.Join(cfg.WorkDir, "reports"), 0o755); err != nil {
+		return closeWith("internal error: " + err.Error())
+	}
+	if err := os.WriteFile(filepath.Join(cfg.WorkDir, reportFile), body, 0o644); err != nil {
+		return closeWith("internal error: " + err.Error())
+	}
+	fs := proved.Findings
+	if len(fs) > maxFindings {
+		fs = fs[:maxFindings]
+	}
+	return Plan{
+		RequestID: rq.ID,
+		PkgPath:   rq.PkgPath,
+		Action:    "attest",
+		Attest: &AttestArgs{
+			SourceHash:     sourceHash,
+			ScannerVersion: rules.ScannerVersion,
+			RulesetHash:    rulesetHash,
+			Toolchain:      cfg.Toolchain,
+			ReportHash:     hash,
+			ReportURI:      strings.TrimRight(cfg.ReportURLBase, "/") + "/" + hash + ".json",
+			Findings:       FindingsArg(fs),
+			// Dependency trust is not computed yet (CLAUDE.md §4, should-have).
+		},
+		Details:    Details(fs),
+		ReportFile: reportFile,
+	}
+}
+
+// FindingsArg encodes findings as Attest's "RULE,severity,LABEL,file,line,func" list.
+func FindingsArg(fs []report.ProvedFinding) string {
+	parts := make([]string, 0, len(fs))
+	for _, f := range fs {
+		e := f.Rule + "," + f.Severity + "," + f.Proof.Label + "," + f.File + "," + strconv.Itoa(f.Line)
+		if f.Func != "" {
+			e += "," + f.Func
+		}
+		parts = append(parts, e)
+	}
+	return strings.Join(parts, ";")
+}
+
+// Details builds the AddDetail calls for fs within the realm's limits.
+// Snippets come first; exploits and evidence are added in finding order
+// while they fit, and the full report always has everything.
+func Details(fs []report.ProvedFinding) []Detail {
+	out := make([]Detail, len(fs))
+	total := 0
+	for i, f := range fs {
+		out[i] = Detail{Index: i, Snippet: clipText(f.Snippet, maxSnippetLen)}
+		total += len(out[i].Snippet)
+	}
+	for i, f := range fs {
+		if f.Proof.Label != report.Proven {
+			continue
+		}
+		d := &out[i]
+		d.Attack = clipText(strings.Join(strings.Fields(f.Proof.Attack), " "), maxAttackLen)
+		d.Exploit = report.DisplayExploit(f.Proof.AttackerSource)
+		if len(d.Exploit) > maxExploitLen {
+			d.Exploit = clipText(d.Exploit, maxExploitLen-60) + "\n// ... cut here; the full source is in the report"
+		}
+		d.Before, d.After = report.FitEvidence(f.Proof.Before, f.Proof.After, maxEvidenceLen)
+		size := len(d.Attack) + len(d.Exploit) + len(d.Before) + len(d.After)
+		if total+size > maxDetailBytes {
+			d.Attack, d.Exploit, d.Before, d.After = "", "", "", ""
+			continue
+		}
+		total += size
+	}
+	return out
+}
+
+// SubmitConfig configures Submit.
+type SubmitConfig struct {
+	Signer   chain.Signer
+	Registry string
+	WorkDir  string
+	Log      io.Writer
+}
+
+// Submit sends the transactions for every plan in the work dir that has no
+// result yet, oldest request first.
+func Submit(ctx context.Context, cfg SubmitConfig) error {
+	files, err := filepath.Glob(filepath.Join(cfg.WorkDir, "plans", "*.json"))
+	if err != nil {
+		return err
+	}
+	sort.Slice(files, func(i, j int) bool { return planOrder(files[i]) < planOrder(files[j]) })
+	var failed []string
+	for _, file := range files {
+		resultFile := filepath.Join(cfg.WorkDir, "results", filepath.Base(file))
+		if _, err := os.Stat(resultFile); err == nil {
+			continue
+		}
+		var p Plan
+		if err := readJSON(file, &p); err != nil {
+			return err
+		}
+		if err := validatePlan(p); err != nil {
+			return fmt.Errorf("%s: %w", file, err)
+		}
+		res := submitOne(ctx, cfg, p)
+		if err := writeJSON(resultFile, res); err != nil {
+			return err
+		}
+		if len(res.Errors) > 0 {
+			failed = append(failed, p.RequestID)
+		}
+	}
+	if len(failed) > 0 {
+		return fmt.Errorf("requests with errors: %s (see %s/results)", strings.Join(failed, ", "), cfg.WorkDir)
+	}
+	return nil
+}
+
+func submitOne(ctx context.Context, cfg SubmitConfig, p Plan) Result {
+	var res Result
+	if p.Action == "close" {
+		if _, err := cfg.Signer.Call(ctx, cfg.Registry, "CloseRequest", p.RequestID, p.Note); err != nil {
+			res.Errors = append(res.Errors, err.Error())
+			logf(cfg.Log, "request %s: close failed: %v", p.RequestID, err)
+			return res
+		}
+		res.Closed = true
+		logf(cfg.Log, "request %s: closed: %s", p.RequestID, p.Note)
+		return res
+	}
+	a := p.Attest
+	out, err := cfg.Signer.Call(ctx, cfg.Registry, "Attest", p.PkgPath, a.SourceHash, a.ScannerVersion, a.RulesetHash,
+		a.Toolchain, a.ReportHash, a.ReportURI, a.Findings,
+		strconv.Itoa(a.DirectAtRisk), strconv.Itoa(a.IndirectAtRisk), strconv.Itoa(a.Unverified))
+	if err != nil {
+		res.Errors = append(res.Errors, err.Error())
+		logf(cfg.Log, "request %s: attest failed: %v", p.RequestID, err)
+		return res
+	}
+	id, err := chain.Uint64Result(out)
+	if err != nil {
+		res.Errors = append(res.Errors, "attested, but "+err.Error())
+		return res
+	}
+	res.AttestationID = id
+	logf(cfg.Log, "request %s: attested %s as attestation %s", p.RequestID, p.PkgPath, id)
+	for _, d := range p.Details {
+		if d.Snippet == "" && d.Exploit == "" && d.Before == "" && d.After == "" && d.Attack == "" {
+			continue
+		}
+		_, err := cfg.Signer.Call(ctx, cfg.Registry, "AddDetail", p.PkgPath, id, strconv.Itoa(d.Index),
+			d.Snippet, d.Attack, d.Exploit, d.Before, d.After)
+		if err != nil {
+			res.Errors = append(res.Errors, fmt.Sprintf("detail %d: %v", d.Index, err))
+			logf(cfg.Log, "request %s: detail %d failed: %v", p.RequestID, d.Index, err)
+		}
+	}
+	return res
+}
+
+// validatePlan re-checks a plan read from disk before it is signed.
+func validatePlan(p Plan) error {
+	if !idRe.MatchString(p.RequestID) || !pkgPathRe.MatchString(p.PkgPath) {
+		return errors.New("bad request id or package path")
+	}
+	switch p.Action {
+	case "close":
+		if len(p.Note) > maxNoteLen {
+			return errors.New("note too long")
+		}
+	case "attest":
+		if p.Attest == nil || !uriRe.MatchString(p.Attest.ReportURI) {
+			return errors.New("bad attest arguments")
+		}
+	default:
+		return fmt.Errorf("unknown action %q", p.Action)
+	}
+	return nil
+}
+
+func planOrder(file string) int {
+	n, _ := strconv.Atoi(strings.TrimSuffix(filepath.Base(file), ".json"))
+	return n
+}
+
+func clipNote(s string) string {
+	s = strings.Join(strings.Fields(s), " ")
+	return clipText(s, maxNoteLen)
+}
+
+// clipText cuts s to at most n bytes on a rune boundary.
+func clipText(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	s = s[:n]
+	for !utf8.ValidString(s) {
+		s = s[:len(s)-1]
+	}
+	return s
+}
+
+func writeJSON(file string, v any) error {
+	if err := os.MkdirAll(filepath.Dir(file), 0o755); err != nil {
+		return err
+	}
+	b, err := json.MarshalIndent(v, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(file, append(b, '\n'), 0o644)
+}
+
+func readJSON(file string, v any) error {
+	b, err := os.ReadFile(file)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(b, v)
+}
+
+func logf(w io.Writer, format string, args ...any) {
+	if w != nil {
+		fmt.Fprintf(w, "bot: "+format+"\n", args...)
+	}
+}

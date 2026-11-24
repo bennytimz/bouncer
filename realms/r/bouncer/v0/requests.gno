@@ -3,6 +3,8 @@ package bouncer
 import (
 	"chain"
 	"chain/runtime"
+	"strconv"
+	"strings"
 
 	"gno.land/p/nt/seqid/v0"
 )
@@ -125,4 +127,25 @@ func OpenRequests(limit int) []Request {
 		return len(out) >= limit
 	})
 	return out
+}
+
+// OpenRequestsText is OpenRequests for the scanner bot, as plain text: one
+// "id pkgpath" line per open request, oldest first. Package paths never
+// contain spaces or newlines.
+func OpenRequestsText(limit int) string {
+	var b strings.Builder
+	for _, r := range OpenRequests(limit) {
+		b.WriteString(strconv.FormatUint(r.ID, 10) + " " + r.PkgPath + "\n")
+	}
+	return b.String()
+}
+
+// LatestHashes returns "<source hash> <rule-set hash>" of pkgpath's latest
+// attestation, or "" if there is none, so the bot can skip unchanged code.
+func LatestHashes(pkgpath string) string {
+	a, ok := Latest(pkgpath)
+	if !ok {
+		return ""
+	}
+	return a.SourceHash + " " + a.RulesetHash
 }

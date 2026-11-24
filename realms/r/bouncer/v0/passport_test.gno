@@ -205,3 +205,20 @@ func TestBadge(cur realm, t *testing.T) {
 	attest(cur, p, hash("e"), "", 0)
 	uassert.True(t, strings.Contains(Badge(p), "score 100, no known Critical or High issues"))
 }
+
+func TestBotReads(cur realm, t *testing.T) {
+	reset()
+	addBot(cur)
+	uassert.Equal(t, "", OpenRequestsText(10))
+	testing.SetRealm(testing.NewUserRealm(alice))
+	RequestScan(cross(cur), "gno.land/r/demo/a")
+	testing.SetRealm(testing.NewUserRealm(bob))
+	RequestScan(cross(cur), "gno.land/r/demo/b")
+	uassert.Equal(t, "1 gno.land/r/demo/a\n2 gno.land/r/demo/b\n", OpenRequestsText(10))
+	uassert.Equal(t, "1 gno.land/r/demo/a\n", OpenRequestsText(1))
+
+	uassert.Equal(t, "", LatestHashes("gno.land/r/demo/a"))
+	attest(cur, "gno.land/r/demo/a", hash("c"), "B01,high,PROVEN,My-Vault.gno,3", 0)
+	uassert.Equal(t, hash("a")+" "+hash("b"), LatestHashes("gno.land/r/demo/a"))
+	uassert.Equal(t, "2 gno.land/r/demo/b\n", OpenRequestsText(10)) // attest closed request 1
+}

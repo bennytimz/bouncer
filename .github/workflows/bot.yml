@@ -1,0 +1,150 @@
+name: bot
+
+# The scanner bot: serves open scan requests on the registry realm.
+#
+#   prepare  reads requests, fetches each package's source from the chain,
+#            scans and proves it. Runs untrusted package code, so it gets
+#            no secrets.
+#   publish  pushes the full JSON reports to the `reports` branch; the
+#            attestation links to them by hash.
+#   submit   signs Attest / AddDetail / CloseRequest with the bot key.
+#
+# Secrets (testnet-only key, never a mainnet key):
+#   BOUNCER_BOT_MNEMONIC   the bot key's mnemonic
+#   BOUNCER_KEY_PASSWORD   any password; only encrypts the runner's temporary keybase
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write # push reports to the `reports` branch
+
+concurrency:
+  group: bot
+  cancel-in-progress: false
+
+env:
+  GO_VERSION: "1.27.4"
+  GNO_COMMIT: fc79041f4cd1a7b3ed4b316dc5ac14162eb78730 # v1.8.0-rc.1, what onyx-1 runs
+  TOOLCHAIN: v1.8.0-rc.1
+  RPC: https://rpc.onyx.testnets.gno.land:443
+  CHAIN_ID: onyx-1
+  REGISTRY: gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v0
+
+jobs:
+  bot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      # Cheap check first, so an idle run costs seconds, not a toolchain setup.
+      - name: Any open requests?
+        id: check
+        run: |
+          data=$(printf '%s.OpenRequestsText(1)' "$REGISTRY" | od -An -tx1 | tr -d ' \n')
+          resp=$(curl -sf --max-time 30 "$RPC/abci_query?path=%22vm/qeval%22&data=0x$data")
+          open=$(printf '%s' "$resp" | python3 -c '
+          import base64, json, sys
+          r = json.load(sys.stdin)["result"]["response"]["ResponseBase"]
+          if r["Error"]:
+              sys.exit("query failed: " + (r["Log"] or "").splitlines()[0])
+          print("no" if base64.b64decode(r["Data"] or "") == b"(\"\" string)" else "yes")')
+          echo "open=$open" >> "$GITHUB_OUTPUT"
+          echo "open requests: $open"
+
+      - if: steps.check.outputs.open == 'yes'
+        uses: actions/checkout@v5
+
+      - if: steps.check.outputs.open == 'yes'
+        uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: go.mod
+
+      - name: Restore gno toolchain
+        if: steps.check.outputs.open == 'yes'
+        id: gno-toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/gno
+            ~/go/bin/gno
+            ~/go/bin/gnokey
+          key: gno-bot-${{ runner.os }}-go${{ env.GO_VERSION }}-${{ env.GNO_COMMIT }}
+
+      - name: Build gno toolchain
+        if: steps.check.outputs.open == 'yes' && steps.gno-toolchain.outputs.cache-hit != 'true'
+        run: |
+          git init -q ~/gno
+          cd ~/gno
+          git remote add origin https://github.com/gnolang/gno.git
+          git fetch -q --depth 1 origin "$GNO_COMMIT"
+          git checkout -q FETCH_HEAD
+          make install.gno install.gnokey
+
+      - name: Gno module cache
+        if: steps.check.outputs.open == 'yes'
+        uses: actions/cache@v4
+        with:
+          path: ~/.config/gno/pkg/mod
+          key: gnomod-bot-${{ env.GNO_COMMIT }}-${{ github.run_id }}
+          restore-keys: gnomod-bot-${{ env.GNO_COMMIT }}-
+
+      - name: Build bouncer
+        if: steps.check.outputs.open == 'yes'
+        run: |
+          echo "$HOME/go/bin" >> "$GITHUB_PATH"
+          go build -o "$RUNNER_TEMP/bouncer" ./cmd/bouncer
+
+      - name: Prepare (scan and prove; no secrets)
+        if: steps.check.outputs.open == 'yes'
+        run: |
+          "$RUNNER_TEMP/bouncer" bot prepare \
+            -rpc "$RPC" -registry "$REGISTRY" -work bot-work \
+            -report-url-base "https://raw.githubusercontent.com/${{ github.repository }}/reports" \
+            -toolchain "$TOOLCHAIN"
+
+      - name: Publish reports
+        if: steps.check.outputs.open == 'yes' && hashFiles('bot-work/reports/*.json') != ''
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin reports >/dev/null; then
+            git fetch -q --depth 1 origin reports
+            git worktree add -q "$RUNNER_TEMP/reports" FETCH_HEAD
+            git -C "$RUNNER_TEMP/reports" checkout -q -B reports
+          else
+            git worktree add -q --orphan -b reports "$RUNNER_TEMP/reports"
+          fi
+          cp bot-work/reports/*.json "$RUNNER_TEMP/reports/"
+          cd "$RUNNER_TEMP/reports"
+          git add -- *.json
+          git diff --cached --quiet || git commit -q -m "reports: run ${{ github.run_id }}"
+          git push -q origin reports
+
+      - name: Submit (sign with the bot key)
+        if: steps.check.outputs.open == 'yes'
+        env:
+          BOUNCER_BOT_MNEMONIC: ${{ secrets.BOUNCER_BOT_MNEMONIC }}
+          BOUNCER_KEY_PASSWORD: ${{ secrets.BOUNCER_KEY_PASSWORD }}
+        run: |
+          home="$RUNNER_TEMP/gnokey"
+          printf '%s\n%s\n%s\n' "$BOUNCER_BOT_MNEMONIC" "$BOUNCER_KEY_PASSWORD" "$BOUNCER_KEY_PASSWORD" \
+            | gnokey add bouncer-bot -recover -insecure-password-stdin -home "$home" >/dev/null
+          unset BOUNCER_BOT_MNEMONIC
+          "$RUNNER_TEMP/bouncer" bot submit \
+            -rpc "$RPC" -registry "$REGISTRY" -chain-id "$CHAIN_ID" \
+            -key bouncer-bot -home "$home" -work bot-work
+          rm -rf "$home"
+
+      - name: Keep plans and results
+        if: always() && steps.check.outputs.open == 'yes'
+        uses: actions/upload-artifact@v4
+        with:
+          name: bot-work-${{ github.run_id }}
+          path: |
+            bot-work/plans
+            bot-work/results
+            bot-work/reports
+          if-no-files-found: ignore

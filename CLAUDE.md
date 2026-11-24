@@ -19,6 +19,9 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 - **Scanner** (`bouncer scan`): package loader, B01 and B05, corpus check against `expected.json`, self-scan test.
 - **Prover** (`bouncer prove`): B01 and B05 generators built from findings, one temp dir per attempt, §7 labels, evidence in the JSON report. All 7 findings across `vulnerable/` and `unseen/` are PROVEN.
 - **Corpus:** b01 and b05, each with `vulnerable/`, `safe/` and `unseen/` (token registry, ticket sale).
+- **Passport**: per finding the meaning, danger, vulnerable snippet, fix with example, why it works, and for PROVEN the exploit with before/after evidence; versions table across `/vN`; live badge.
+- **Badge** (`realms/p/bouncer/badge/v0`): pure SVG builder; `Badge(pkgpath)` in the registry.
+- **Scanner bot** (`bouncer bot prepare|submit|once`, `.github/workflows/bot.yml`): tested end to end on gnodev.
 - **CI** (`.github/workflows/ci.yml`): Go checks, corpus, self-scan, prover integration tests, gno fmt/lint/test, with toolchain and mod caches.
 - **Registry realm** (`realms/r/bouncer/v0`): requests, attestations (realm computes score, grade and verdict), disputes, author replies, attesters, `Check()` with Strict/Standard/Custom, Noticeboard and Passport pages. Verified on gnodev with real gnokey transactions.
 
@@ -38,13 +41,17 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 - CI run on GitHub not yet observed from here (Benny checks the Actions tab).
 - `<gno-form>` submit through a browser wallet untested.
 - Week-1 checks still open: `vm/qfile` on testnet, `data:` SVG in gnoweb, scheduled Action speed, name availability.
-- No bot yet. The prover runs the demo vault from its `init` state, which is empty under `gno test`, so the v1 evidence shows a new zero-balance ledger row, not a drained balance.
+- The prover runs the demo vault from its `init` state, which is empty under `gno test`, so the v1 evidence shows a new zero-balance ledger row, not a drained balance.
 - Rules beyond B01/B05 not written, so the self-scan only covers those two.
+- Bot built and tested on gnodev; not yet run on Actions. Needs: the new registry deployed (the parked `bouncer/v0` is the older code, without `OpenRequestsText`, `LatestHashes`, `AddDetail` or `Badge`), a bot key added with `AddAttester`, and the two secrets in `bot.yml`. Report links use `raw.githubusercontent.com`, which only resolves once the repo is public.
+- Dependency trust is not computed; the bot attests 0/0/0 dependency counts for now.
+- One unexplained failure of `go test ./internal/prove` was seen once on the onyx toolchain under load (output lost); 9 reruns passed. Watch CI.
 - Testnet: registry and demo vaults submitted 2026-11-24 and waiting for the approver (registry passed; see `docs/verification.md`).
 
 ### Next steps (in order)
-1. Confirm the registry and vaults go live on `onyx-1`; the new Passport ships at the next registry path (`bouncer/v1`), since `v0` cannot be overwritten.
-2. Scanner bot (`bot.yml`, `bouncer bot --once`).
+1. Deploy the badge package and the new registry (Passport, badge, bot reads) to `onyx-1`; `v0` cannot be overwritten.
+2. Bot key, `AddAttester`, GitHub secrets; first bot run on Actions.
+3. Dependency trust, then README and the demo.
 
 ---
 

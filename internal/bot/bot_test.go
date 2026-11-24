@@ -1,0 +1,272 @@
+package bot
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/hex"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/bennytimz/bouncer/internal/chain"
+	"github.com/bennytimz/bouncer/internal/parse"
+	"github.com/bennytimz/bouncer/internal/report"
+	"github.com/bennytimz/bouncer/internal/rules"
+)
+
+const registry = "gno.land/r/demo/bouncer/v0"
+
+func TestParseRequests(t *testing.T) {
+	got, err := ParseRequests("1 gno.land/r/demo/a\n12 gno.land/p/demo/b/v1\n")
+	if err != nil || len(got) != 2 || got[1].ID != "12" || got[1].PkgPath != "gno.land/p/demo/b/v1" {
+		t.Fatalf("%v %v", got, err)
+	}
+	if got, err := ParseRequests(""); err != nil || len(got) != 0 {
+		t.Fatalf("empty: %v %v", got, err)
+	}
+	for _, bad := range []string{"x gno.land/r/demo/a", "1 gno.land/r/demo/a;rm", "1 gno.land/r/Demo/a", "1"} {
+		if _, err := ParseRequests(bad); err == nil {
+			t.Errorf("%q: want error", bad)
+		}
+	}
+}
+
+func proven(rule, sev, file string, line int, fn string) report.ProvedFinding {
+	f := report.ProvedFinding{Finding: rules.Finding{Rule: rule, Severity: sev, File: file, Line: line, Func: fn}}
+	f.Proof.Label = report.Proven
+	return f
+}
+
+func TestFindingsArg(t *testing.T) {
+	a := proven("B01", "high", "vault.gno", 69, "Ledger")
+	b := proven("B05", "critical", "pay.gno", 3, "")
+	b.Proof.Label = report.NotReproduced
+	if got := FindingsArg([]report.ProvedFinding{a, b}); got != "B01,high,PROVEN,vault.gno,69,Ledger;B05,critical,NOT REPRODUCED,pay.gno,3" {
+		t.Fatal(got)
+	}
+}
+
+func TestDetailsLimits(t *testing.T) {
+	var fs []report.ProvedFinding
+	for i := 0; i < 8; i++ {
+		f := proven("B01", "high", "v.gno", i+1, "F")
+		f.Snippet = "func F() {}"
+		f.Proof.Attack = "line one\nline two"
+		f.Proof.AttackerSource = strings.Repeat("x", 5000) + "\nprintln(\"BOUNCER-abc:OBS a\", 1)"
+		f.Proof.Before, f.Proof.After = "a", "b"
+		fs = append(fs, f)
+	}
+	nr := proven("B05", "critical", "v.gno", 99, "")
+	nr.Proof.Label = report.NotReproduced
+	nr.Proof.AttackerSource = "should not be shown"
+	fs = append(fs, nr)
+
+	ds := Details(fs)
+	total := 0
+	withExploit := 0
+	for _, d := range ds {
+		total += len(d.Snippet) + len(d.Attack) + len(d.Exploit) + len(d.Before) + len(d.After)
+		if d.Exploit != "" {
+			withExploit++
+			if strings.Contains(d.Exploit, "BOUNCER-") {
+				t.Fatal("markers not removed")
+			}
+			if d.Attack != "line one line two" {
+				t.Fatalf("attack %q", d.Attack)
+			}
+		}
+	}
+	if total > maxDetailBytes {
+		t.Fatalf("total %d over %d", total, maxDetailBytes)
+	}
+	if withExploit != 6 { // 6 x ~5000 fit in 32000, the 7th does not
+		t.Fatalf("%d findings kept their exploit", withExploit)
+	}
+	if ds[8].Exploit != "" || ds[8].Snippet != "" {
+		t.Fatalf("not-reproduced finding got proof details: %+v", ds[8])
+	}
+}
+
+// fakeNode serves the registry reads and the demo vault's source.
+func fakeNode(t *testing.T, pkgpath, dir, open, latest string) *httptest.Server {
+	files := map[string][]byte{}
+	var names []string
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range entries {
+		b, _ := os.ReadFile(filepath.Join(dir, e.Name()))
+		files[pkgpath+"/"+e.Name()] = b
+		names = append(names, e.Name())
+	}
+	files[pkgpath] = []byte(strings.Join(names, "\n"))
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		data, _ := hex.DecodeString(strings.TrimPrefix(q.Get("data"), "0x"))
+		var out []byte
+		switch q.Get("path") {
+		case `"vm/qeval"`:
+			switch string(data) {
+			case registry + ".OpenRequestsText(5)":
+				out = []byte("(" + strconv.Quote(open) + " string)")
+			case registry + ".LatestHashes(" + strconv.Quote(pkgpath) + ")":
+				out = []byte("(" + strconv.Quote(latest) + " string)")
+			}
+		case `"vm/qfile"`:
+			out = files[string(data)]
+		}
+		if out == nil {
+			fmt.Fprint(w, `{"result":{"response":{"ResponseBase":{"Error":{},"Data":null,"Log":"not found"}}}}`)
+			return
+		}
+		fmt.Fprintf(w, `{"result":{"response":{"ResponseBase":{"Error":null,"Data":%q,"Log":""}}}}`, base64.StdEncoding.EncodeToString(out))
+	}))
+}
+
+// fakeGnokey writes a gnokey stand-in that logs each call's function and
+// arguments and answers like a successful transaction.
+func fakeGnokey(t *testing.T) (bin, logFile string) {
+	dir := t.TempDir()
+	logFile = filepath.Join(dir, "calls.log")
+	bin = filepath.Join(dir, "gnokey")
+	script := "#!/bin/sh\nread pw\n[ \"$pw\" = secret ] || { echo 'bad password'; exit 1; }\n" +
+		"fn=''; for a in \"$@\"; do [ \"$prev\" = -func ] && fn=$a; prev=$a; done\n" +
+		"echo \"$fn\" >> " + logFile + "\necho '(7 uint64)'\necho ''\necho 'OK!'\n"
+	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return bin, logFile
+}
+
+func requireGno(t *testing.T) {
+	t.Helper()
+	if _, err := exec.LookPath("gno"); err != nil {
+		if os.Getenv("BOUNCER_REQUIRE_GNO") != "" {
+			t.Fatal("gno not on PATH but BOUNCER_REQUIRE_GNO is set")
+		}
+		t.Skip("gno not on PATH")
+	}
+}
+
+func TestPrepareAndSubmitDemoVault(t *testing.T) {
+	requireGno(t)
+	pkgpath := "gno.land/r/demo/vault/v1"
+	srv := fakeNode(t, pkgpath, "../../demo/vault/v1", "3 "+pkgpath+"\n4 "+pkgpath+"\n", "")
+	defer srv.Close()
+	work := t.TempDir()
+	ctx := context.Background()
+	plans, err := Prepare(ctx, PrepareConfig{
+		Client:        chain.NewClient(srv.URL),
+		Registry:      registry,
+		WorkDir:       work,
+		ReportURLBase: "https://example.org/reports",
+		Toolchain:     "v1.8.0-rc.1",
+		Limit:         5,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plans) != 1 { // request 4 is closed by request 3's Attest
+		t.Fatalf("%d plans", len(plans))
+	}
+	p := plans[0]
+	if p.Action != "attest" || p.Attest.Findings != "B01,high,PROVEN,vault.gno,69,Ledger" {
+		t.Fatalf("plan %+v", p)
+	}
+	body, err := os.ReadFile(filepath.Join(work, p.ReportFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Hash(body) != p.Attest.ReportHash || p.Attest.ReportURI != "https://example.org/reports/"+p.Attest.ReportHash+".json" {
+		t.Fatal("report hash or URI does not match the report file")
+	}
+	d := p.Details[0]
+	if !strings.Contains(d.Snippet, "func Ledger() *avl.Tree") || !strings.Contains(d.Exploit, "victim.Ledger()") || !strings.Contains(d.After, "bouncer-probe") {
+		t.Fatalf("detail %+v", d)
+	}
+
+	bin, calls := fakeGnokey(t)
+	signer := chain.Signer{Gnokey: bin, Key: "bot", Password: "secret", ChainID: "dev", Remote: "x", GasFee: "1ugnot", GasWanted: "1"}
+	if err := Submit(ctx, SubmitConfig{Signer: signer, Registry: registry, WorkDir: work}); err != nil {
+		t.Fatal(err)
+	}
+	got, _ := os.ReadFile(calls)
+	if string(got) != "Attest\nAddDetail\n" {
+		t.Fatalf("calls %q", got)
+	}
+	// A second Submit finds the result and sends nothing.
+	if err := Submit(ctx, SubmitConfig{Signer: signer, Registry: registry, WorkDir: work}); err != nil {
+		t.Fatal(err)
+	}
+	if again, _ := os.ReadFile(calls); string(again) != string(got) {
+		t.Fatalf("resubmitted: %q", again)
+	}
+}
+
+func TestPrepareUnchangedAndMissing(t *testing.T) {
+	pkgpath := "gno.land/r/demo/vault/v2"
+	// Hash the source the same way Prepare will.
+	srv0 := fakeNode(t, pkgpath, "../../demo/vault/v2", "", "")
+	dir := t.TempDir()
+	if _, err := chain.NewClient(srv0.URL).FetchPackage(context.Background(), pkgpath, dir); err != nil {
+		t.Fatal(err)
+	}
+	srv0.Close()
+	pkg := mustLoad(t, dir)
+	latest := report.SourceHash(pkg) + " " + rules.RulesetHash()
+
+	srv := fakeNode(t, pkgpath, "../../demo/vault/v2", "5 "+pkgpath+"\n6 gno.land/r/demo/missing\n", latest)
+	defer srv.Close()
+	work := t.TempDir()
+	plans, err := Prepare(context.Background(), PrepareConfig{
+		Client: chain.NewClient(srv.URL), Registry: registry, WorkDir: work,
+		ReportURLBase: "https://example.org/r", Toolchain: "t", Limit: 5,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plans) != 2 || plans[0].Action != "close" || !strings.Contains(plans[0].Note, "Unchanged") {
+		t.Fatalf("%+v", plans)
+	}
+	if plans[1].Action != "close" || !strings.Contains(plans[1].Note, "Could not fetch") || len(plans[1].Note) > maxNoteLen {
+		t.Fatalf("%+v", plans[1])
+	}
+
+	bin, calls := fakeGnokey(t)
+	signer := chain.Signer{Gnokey: bin, Key: "bot", Password: "secret", ChainID: "dev", Remote: "x", GasFee: "1ugnot", GasWanted: "1"}
+	if err := Submit(context.Background(), SubmitConfig{Signer: signer, Registry: registry, WorkDir: work}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(calls); string(got) != "CloseRequest\nCloseRequest\n" {
+		t.Fatalf("calls %q", got)
+	}
+}
+
+func TestSubmitRejectsTamperedPlan(t *testing.T) {
+	work := t.TempDir()
+	p := Plan{RequestID: "1", PkgPath: "gno.land/r/demo/a", Action: "attest", Attest: &AttestArgs{ReportURI: "javascript:alert(1)"}}
+	if err := writeJSON(filepath.Join(work, "plans", "1.json"), p); err != nil {
+		t.Fatal(err)
+	}
+	bin, _ := fakeGnokey(t)
+	err := Submit(context.Background(), SubmitConfig{Signer: chain.Signer{Gnokey: bin, Password: "secret"}, Registry: registry, WorkDir: work})
+	if err == nil || !strings.Contains(err.Error(), "bad attest arguments") {
+		t.Fatalf("err %v", err)
+	}
+}
+
+func mustLoad(t *testing.T, dir string) *parse.Package {
+	t.Helper()
+	pkg, err := parse.LoadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return pkg
+}

@@ -162,6 +162,21 @@ Onyx runs **v1.8.0-rc.1** (commit `fc79041f4`, see `misc/deployments/onyx.gno.la
 
 Recovery (gnomcp's guidance): if a package stays parked, check the gpas board first. Redeploy to the same path with the same key only after a `rejected` verdict, once the cause is fixed (lint against the chain's release, fund the deposit).
 
+## Scanner bot (gnodev, 2026-11-24)
+
+`bouncer bot once` against a local gnodev node, signing with the dev key (admin and attester there), with real `RequestScan` transactions:
+
+| Case | Result |
+|---|---|
+| Request for `vault/v1` | Source fetched over `vm/qfile` (HTTP `abci_query`), scanned, B01 **PROVEN**, `Attest` (attestation 1) and `AddDetail` sent; the request closed; the workflow's "any open requests?" check flips from yes to no. |
+| Request for `vault/v2` | Attested clean (attestation 2); the v1 and v2 Passports show the Versions table with "B01 resolved". |
+| Repeat request for `vault/v1` | Closed with "Unchanged since its latest attestation: same source, same rules." (`LatestHashes` matches source hash + rule-set hash). |
+| Exploit on the Passport | Marker lines removed and labelled as such; the full report keeps the exact source. |
+
+Design: `prepare` (fetch, scan, prove: runs untrusted code, no secrets) and `submit` (gnokey signing) are separate stages and separate workflow steps. The fetched package gets a fresh `gnomod.toml`; the chain's is never used. Reports are published by hash on the repo's `reports` branch (free, no account); the realm accepts `https://` report URIs, and `ipfs://` stays supported if we add a pinning service.
+
+Not yet run on GitHub Actions or testnet: the registry with these functions is not deployed yet.
+
 ## Week-1 checklist
 
 - [x] `testing` helpers can simulate an attacker realm (B01: filetest `PKGPATH`) and a MsgRun payment bypass (B05: `SetRealm` + `runtime.NewRealm` + `SetOriginSend`)

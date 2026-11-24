@@ -37,7 +37,7 @@ import (
 type Options struct {
 	// Gno is the gno binary (default "gno" on PATH).
 	Gno string
-	// MaxAttempts caps the attempts per finding (default 6).
+	// MaxAttempts caps the attempts per finding (default 12).
 	MaxAttempts int
 	// Timeout bounds one attempt (default 5 minutes).
 	Timeout time.Duration
@@ -52,7 +52,7 @@ func (o *Options) defaults() {
 		o.Gno = "gno"
 	}
 	if o.MaxAttempts <= 0 {
-		o.MaxAttempts = 6
+		o.MaxAttempts = 12
 	}
 	if o.Timeout <= 0 {
 		o.Timeout = 5 * time.Minute
@@ -138,6 +138,7 @@ func runAttempt(ctx context.Context, pkg *parse.Package, a gen.Attempt, mk gen.M
 	proof := report.Proof{
 		Label:          report.NotReproduced,
 		Attack:         a.Attack,
+		Setup:          a.Setup,
 		Shape:          string(a.Shape),
 		AttackerFile:   a.FileName,
 		AttackerSource: a.Source,

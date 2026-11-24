@@ -93,7 +93,7 @@ func proveCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("prove", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	gnoBin := fs.String("gno", "gno", "gno binary")
-	maxAttempts := fs.Int("max-attempts", 6, "maximum exploit attempts per finding")
+	maxAttempts := fs.Int("max-attempts", 12, "maximum exploit attempts per finding")
 	keep := fs.Bool("keep", false, "keep temporary workspaces")
 	quiet := fs.Bool("q", false, "no progress output on stderr")
 	if err := fs.Parse(args); err != nil {

@@ -162,6 +162,20 @@ Onyx runs **v1.8.0-rc.1** (commit `fc79041f4`, see `misc/deployments/onyx.gno.la
 
 Recovery (gnomcp's guidance): if a package stays parked, check the gpas board first. Redeploy to the same path with the same key only after a `rejected` verdict, once the cause is fixed (lint against the chain's release, fund the deposit).
 
+## Prover setup phase (2026-11-24)
+
+An attempt may first seed state as an honest user through the target's own crossing functions (CLAUDE.md §7). Checked in a filetest: `testing.SetRealm(testing.NewUserRealm(addr))` before `victim.F(cross(cur))` inside `main(cur realm)`, then `testing.SetRealm(testing.NewCodeRealm(attacker))` hands control back; `cur` stays the attacker realm. `IssueCoins` to the target plus `SetOriginSend` make a payable call land for real.
+
+| Fixture | Finding | Setup that ran | Result |
+|---|---|---|---|
+| demo/vault/v1 | B01 `Ledger` | honest `Deposit()`, paying 1000000ugnot | PROVEN, attempt 1: the attacker realm credits itself the honest 1000000 (vault holds 1000000, owes 2000000) |
+| corpus/b01/vulnerable | B01 `Balances`, `GetVault` | honest `Deposit(int64(1000000))` | PROVEN, attempt 1 |
+| corpus/b05/vulnerable | B05 `Deposit` | honest `Deposit()`, paying 1000000ugnot | PROVEN, attempt 1 |
+| corpus/b05/unseen | B05 `BuyTicket` | honest `BuyTicket("gnome-con")`, paying 2500000ugnot | PROVEN, attempt 1 |
+| corpus/b01/unseen | B01 x3 | none succeeded (its crossing functions are not open to a plain user) | PROVEN on the no-setup fallback, attempt 3 |
+
+Also fixed: integer literals passed to `strconv` calls (bases, bit sizes) are no longer amount candidates; the demo setup first picked `10` from `FormatInt(amount, 10)`.
+
 ## Scanner bot (gnodev, 2026-11-24)
 
 `bouncer bot once` against a local gnodev node, signing with the dev key (admin and attester there), with real `RequestScan` transactions:

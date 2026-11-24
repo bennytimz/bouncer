@@ -188,7 +188,12 @@ func TestPrepareAndSubmitDemoVault(t *testing.T) {
 		t.Fatal("report hash or URI does not match the report file")
 	}
 	d := p.Details[0]
-	if !strings.Contains(d.Snippet, "func Ledger() *avl.Tree") || !strings.Contains(d.Exploit, "victim.Ledger()") || !strings.Contains(d.After, "bouncer-probe") {
+	// The honest user's deposit is seeded first and recorded; the attacker
+	// realm (gno.land/r/bouncer/attacker) then credits itself the same amount.
+	const attackerRow = "| g1ptmm7ga9ktv2d0evw6qu20ysp8daw7nd5wvxgl | 1000000 |"
+	if !strings.Contains(d.Snippet, "func Ledger() *avl.Tree") || !strings.Contains(d.Exploit, "victim.Ledger()") ||
+		!strings.HasPrefix(d.Attack, "an honest user called Deposit(), paying 1000000ugnot; then ") ||
+		!strings.Contains(d.Before, "Holds 1000000 ugnot.") || strings.Contains(d.Before, attackerRow) || !strings.Contains(d.After, attackerRow) {
 		t.Fatalf("detail %+v", d)
 	}
 

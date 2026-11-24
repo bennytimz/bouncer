@@ -39,8 +39,10 @@ type Attempt struct {
 	// FileName is relative to the target package dir, slash-separated.
 	FileName string
 	Source   string
-	// Attack describes the attempt in one line.
+	// Attack describes the attempt in one line, setup included.
 	Attack string
+	// Setup describes the honest-user setup that ran first, or "".
+	Setup string
 	// SentAmount is the coin amount the attempt claims to send (B05).
 	SentAmount int64
 	Denom      string

@@ -22,7 +22,8 @@ import (
 // Amounts tried, in order: package constants with positive integer values
 // that the function references, positive integer literals in the function,
 // then 1000000. Other parameters take source-derived candidates. One
-// attempt per combination; the prover caps the count.
+// attempt per combination, each first with an honest-user setup (see
+// Setup) and then without; the prover caps the count.
 //
 // Limits:
 //   - The guarded function must be top-level with first parameter
@@ -63,23 +64,35 @@ func (B05) Attempts(tg Target) ([]Attempt, error) {
 	denom := denomOf(fn)
 	amounts := amountCandidates(tg.Pkg, fn)
 
-	var out []Attempt
+	type base struct {
+		args []string
+		amt  int64
+	}
+	var bases []base
 	for _, args := range product(argLists) {
 		for _, amt := range amounts {
-			n := len(out) + 1
-			src := b05Source(tg, fn.Name.Name, args, denom, amt)
-			call := fn.Name.Name + "(" + strings.Join(append([]string{"cross(cur)"}, args...), ", ") + ")"
-			out = append(out, Attempt{
-				Shape:      Test,
-				FileName:   fmt.Sprintf("bouncer_b05_%d_test.gno", n),
-				Source:     src,
-				Attack:     fmt.Sprintf("maketx-run caller claims %d%s via OriginSend, then calls %s", amt, denom, call),
-				SentAmount: amt,
-				Denom:      denom,
-			})
+			bases = append(bases, base{args, amt})
 		}
 	}
-	return out, nil
+	n := 0
+	return withSetups(setupCandidates(tg.Pkg), len(bases), func(i int, su *Setup) Attempt {
+		n++
+		bs := bases[i]
+		call := fn.Name.Name + "(" + strings.Join(append([]string{"cross(cur)"}, bs.args...), ", ") + ")"
+		a := Attempt{
+			Shape:      Test,
+			FileName:   fmt.Sprintf("bouncer_b05_%d_test.gno", n),
+			Source:     b05Source(tg, fn.Name.Name, bs.args, denom, bs.amt, su),
+			Attack:     fmt.Sprintf("maketx-run caller claims %d%s via OriginSend, then calls %s", bs.amt, denom, call),
+			SentAmount: bs.amt,
+			Denom:      denom,
+		}
+		if su != nil {
+			a.Setup = su.Desc()
+			a.Attack = a.Setup + "; then a " + a.Attack
+		}
+		return a
+	}), nil
 }
 
 func denomOf(fn *ast.FuncDecl) string {
@@ -125,6 +138,13 @@ func amountCandidates(pkg *parse.Package, fn *ast.FuncDecl) []int64 {
 		return true
 	})
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
+		// Integer arguments of strconv calls are bases and bit sizes,
+		// not amounts.
+		if call, ok := n.(*ast.CallExpr); ok {
+			if sel, ok := call.Fun.(*ast.SelectorExpr); ok && isIdent(sel.X, "strconv") {
+				return false
+			}
+		}
 		if e, ok := n.(ast.Expr); ok {
 			if v, ok := intLit(e); ok {
 				add(v)
@@ -151,7 +171,7 @@ func product(lists [][]string) [][]string {
 	return out
 }
 
-func b05Source(tg Target, fnName string, args []string, denom string, amount int64) string {
+func b05Source(tg Target, fnName string, args []string, denom string, amount int64, su *Setup) string {
 	mk := tg.Markers
 	var b strings.Builder
 	fmt.Fprintf(&b, "package %s\n\n", tg.Pkg.Name)
@@ -170,6 +190,9 @@ func b05Source(tg Target, fnName string, args []string, denom string, amount int
 	fmt.Fprintf(&b, "\tself := bouncerchain.PackageAddress(%q)\n", tg.Pkg.Path)
 	fmt.Fprintf(&b, "\tattacker := bouncerchain.PackageAddress(%q)\n", AttackerPkgPath)
 	b.WriteString("\tbank := bouncerbanker.NewReadonlyBanker()\n")
+	if su != nil {
+		b.WriteString(su.code("\t", "", tg.Pkg.Path, ""))
+	}
 	b.WriteString(mk.renderSnapshot("\t", `Render("")`, TagBeginBefore, TagEndBefore))
 	fmt.Fprintf(&b, "\tprintln(%q, bank.GetCoins(self).AmountOf(%q))\n", mk.Tag(TagObs)+" realm_balance_before", denom)
 	b.WriteString("\tbouncertesting.SetRealm(bouncerruntime.NewRealm(attacker, \"gno.land/e/\"+attacker.String()+\"/run\"))\n")

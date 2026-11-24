@@ -32,7 +32,7 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 - The realm recomputes score, grade and verdict from attested findings; attesters cannot submit a score.
 - Other realms build policies with `Custom(n).With...()`; a `bouncer.Policy{}` literal in a foreign realm panics.
 - `testing.SetRealm` is called inline in tests, never in helpers.
-- Passport details (snippet, exploit, evidence) are posted after `Attest` with `AddDetail`, set once per finding, by the same attester, 32 KB cap per attestation; the full report stays on IPFS.
+- Passport details (snippet, exploit, evidence) are posted after `Attest` with `AddDetail`, set once per finding, by the same attester, 32 KB cap per attestation; the full report is on the repo's `reports` branch.
 - A rule that disappears between scans is "resolved" only if it was PROVEN; a vanished warning is "no longer detected".
 - Versions of a package are grouped by their `/vN` suffix; the Passport shows every version and what changed.
 - The badge color follows the verdict, not the grade (a B with a PROVEN High is red). `p/<address>/bouncer/badge/v0` is a pure SVG builder; `Badge()` lives in the registry and links to the Passport.
@@ -41,11 +41,10 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 - CI run on GitHub not yet observed from here (Benny checks the Actions tab).
 - `<gno-form>` submit through a browser wallet untested.
 - Week-1 checks still open: `vm/qfile` on testnet, `data:` SVG in gnoweb, scheduled Action speed, name availability.
-- The prover runs the demo vault from its `init` state, which is empty under `gno test`, so the v1 evidence shows a new zero-balance ledger row, not a drained balance.
 - Rules beyond B01/B05 not written, so the self-scan only covers those two.
 - Bot built and tested on gnodev; not yet run on Actions. Needs: the new registry deployed (the parked `bouncer/v0` is the older code, without `OpenRequestsText`, `LatestHashes`, `AddDetail` or `Badge`), a bot key added with `AddAttester`, and the two secrets in `bot.yml`. Report links use `raw.githubusercontent.com`, which only resolves once the repo is public.
 - Dependency trust is not computed; the bot attests 0/0/0 dependency counts for now.
-- One unexplained failure of `go test ./internal/prove` was seen once on the onyx toolchain under load (output lost); 9 reruns passed. Watch CI.
+- One unexplained failure of `go test ./internal/prove` was seen once on the onyx toolchain under load (output lost); a 60-run loop was run to reproduce it (see `docs/verification.md`).
 - Testnet: registry and demo vaults submitted 2026-11-24 and waiting for the approver (registry passed; see `docs/verification.md`).
 
 ### Next steps (in order)
@@ -213,6 +212,7 @@ Implementation notes:
 - In `_test.gno`, `testing.SetRealm` applies to the **frame that calls it**: call it inline right before the crossing call, never inside a helper.
 - `// TypeCheckError:` does **not** work in package filetests (gnovm-internal only). A generated exploit that doesn't compile is **NOT REPRODUCED**. Run each exploit in its own temporary package so one compile error can't fail the others.
 - B01 note: readonly taint blocks *direct* writes through a leaked pointer. The exploit is a call to a *mutating method* on it. Only flag pointer returns whose type has a mutator.
+- **Setup phase (honest user).** Before the "before" snapshot, an attempt may seed state through one of the target's own exported crossing functions, called from a user realm (`gno.land/r/bouncer/honest_user`'s address). Candidates are chosen by structure only: first param `cur realm`, other params basic types; payable ones (reading `OriginSend`) first, and those really pay (coins sent and issued to the realm). At most 2 setups per attack, each followed by the same attack without setup, so setup never loses a proof. The setup is recorded in `proof.setup`, in the attack line, and in the attacker source. After a setup, the avl attack copies the honest user's entry to the attacker realm's own address.
 - Cross-realm panics abort the whole transaction, and `recover()` in another realm can't catch them. So a proof is a clean pass/fail.
 - B05's proof is a MsgRun-style ephemeral caller that triggers the guarded function without the coins reaching the realm. **Verified:** a `_test.gno` in a copy of the target package uses `testing.SetRealm(runtime.NewRealm(addr, "gno.land/e/"+addr+"/run"))` plus `testing.SetOriginSend(...)`, then calls the guarded function with `cross(cur)`. A filetest can't do this (`/e/` paths run without `cur`), and `testing.MakeRealm` fails `IsCurrent()`.
 
@@ -249,7 +249,7 @@ Every Passport shows: *"A high score means Bouncer found no issues with its curr
 One realm holds all state and every write: registry, Passport, Tavern UI, `Check()`, `Badge()`. Keeping it in one realm on purpose means fewer cross-realm calls and less attack surface. **Bouncer must pass its own scan.**
 
 ### Attestation fields
-package path · source hash · scanner version · rule-set hash · Gno toolchain version · score · grade · verdict · finding counts by label and severity · report hash · report IPFS link · attester address · block time.
+package path · source hash · scanner version · rule-set hash · Gno toolchain version · score · grade · verdict · finding counts by label and severity · report hash · report link (`https://raw.githubusercontent.com/<owner>/bouncer/reports/<report hash>.json`) · attester address · block time.
 
 ### API sketch (adjust to the current crossing rules; verify in source)
 
@@ -311,7 +311,8 @@ These come from the security guide and Effective Gno. CI self-scan enforces most
 ## 11. Scanner bot
 
 - `.github/workflows/bot.yml` runs on a schedule (GitHub's minimum is ~5 minutes) plus `workflow_dispatch` for the demo.
-- Flow: read open `ScanRequested` events → fetch source (`vm/qfile` via gnokey) → `bouncer scan` + `prove` → upload report to IPFS → call `Attest`.
+- Flow: `bouncer bot prepare` reads open requests (`OpenRequestsText`) → fetches source (`vm/qfile` over the RPC's `abci_query`) → `scan` + `prove` → writes plans and the full report; the workflow pushes the report to the `reports` branch, named by its sha256; `bouncer bot submit` calls `Attest`, `AddDetail` and `CloseRequest`. Untrusted code runs only in `prepare`, which gets no secrets.
+- **Reports live on the GitHub `reports` branch, not IPFS** (free, no account; decided 2026-11-24). Links resolve once the repo is public. The realm also accepts `ipfs://` URIs, but we do not use them.
 - Bot key: **testnet-only funds**, kept in GitHub Actions secrets, and never logged.
 - For recording the demo, the bot can run locally (`bouncer bot --once`).
 

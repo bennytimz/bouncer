@@ -22,7 +22,10 @@ type Proof struct {
 	Attempts int `json:"attempts"`
 	// The fields below describe the deciding attempt: the one that proved
 	// the finding, or the last one tried.
-	Attack         string `json:"attack,omitempty"`
+	Attack string `json:"attack,omitempty"`
+	// Setup is the honest-user call that seeded state before the attack
+	// (and before Before was taken), or "" if none ran.
+	Setup          string `json:"setup,omitempty"`
 	Shape          string `json:"shape,omitempty"`
 	AttackerFile   string `json:"attacker_file,omitempty"`
 	AttackerSource string `json:"attacker_source,omitempty"`

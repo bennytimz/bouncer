@@ -45,6 +45,7 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 - Bot built and tested on gnodev; not yet run on Actions. Needs: the new registry deployed (the parked `bouncer/v0` is the older code, without `OpenRequestsText`, `LatestHashes`, `AddDetail` or `Badge`), a bot key added with `AddAttester`, and the two secrets in `bot.yml`. Report links use `raw.githubusercontent.com`, which only resolves once the repo is public.
 - Dependency trust is not computed; the bot attests 0/0/0 dependency counts for now.
 - One unexplained failure of `go test ./internal/prove` was seen once on the onyx toolchain under load (output lost); a 60-run loop was run to reproduce it (see `docs/verification.md`).
+- Testnet: badge package and `bouncer/v1` submitted 2026-11-24 ~02:54Z (badge passed, live at 03:54Z; v1 queued). Then: `add-attester.sh` for the bot, GitHub secrets, first bot run.
 - Testnet: registry and demo vaults submitted 2026-11-24 and waiting for the approver (registry passed; see `docs/verification.md`).
 
 ### Next steps (in order)
@@ -314,6 +315,7 @@ These come from the security guide and Effective Gno. CI self-scan enforces most
 - Flow: `bouncer bot prepare` reads open requests (`OpenRequestsText`) → fetches source (`vm/qfile` over the RPC's `abci_query`) → `scan` + `prove` → writes plans and the full report; the workflow pushes the report to the `reports` branch, named by its sha256; `bouncer bot submit` calls `Attest`, `AddDetail` and `CloseRequest`. Untrusted code runs only in `prepare`, which gets no secrets.
 - **Reports live on the GitHub `reports` branch, not IPFS** (free, no account; decided 2026-11-24). Links resolve once the repo is public. The realm also accepts `ipfs://` URIs, but we do not use them.
 - Bot key: **testnet-only funds**, kept in GitHub Actions secrets, and never logged.
+- Bot address (testnet): `g1ed4syrr7g54yks8lv36ayluwt56c4ds6rv59m6` (key `bouncer-bot`, created by Benny). Allowed to attest with `scripts/add-attester.sh` once the registry is live.
 - For recording the demo, the bot can run locally (`bouncer bot --once`).
 
 ---

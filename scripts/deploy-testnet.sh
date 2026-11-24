@@ -2,6 +2,7 @@
 # Deploys the registry and the demo vaults to the Onyx testnet (onyx-1).
 # gnokey asks for the key password once per package. Testnet only.
 set -euo pipefail
+export PATH="$HOME/go/bin:$HOME/.local/go/bin:$PATH"
 
 KEY=${KEY:-bouncer}
 ADDR=${ADDR:-g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj}

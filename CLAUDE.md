@@ -11,7 +11,7 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 
 ---
 
-## Status (keep this current; last updated 2026-11-24 22:56 UTC)
+## Status (keep this current; last updated 2026-11-24 23:25 UTC)
 
 ### Done (all on `main`)
 - **Scanner** (`bouncer scan`): loader, B01 and B05, corpus check against `expected.json`, self-scan test.
@@ -30,7 +30,7 @@ All passed the approver and are live (checked with `vm/qrender` / `vm/qeval`). S
 | Package | State |
 |---|---|
 | `gno.land/p/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/badge/v0` | **live** (passed 16:42Z) |
-| `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v1` | **live** (passed 16:43Z); Noticeboard renders, 0 Passports, bot not yet an attester |
+| `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v1` | **live** (passed 16:43Z); bot is an attester; 1 Passport (`vault/v1`) |
 | `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v0` | **live**; older test deploy (no Passport details, badge or bot reads); do not use |
 | `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1` | **live** (passed 16:59Z) |
 | `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v2` | **live** (passed 16:59Z) |
@@ -40,10 +40,10 @@ Final registry deploy: **Dec 12**, at the next free `/vN`.
 ### Bot
 - Address: `g1ed4syrr7g54yks8lv36ayluwt56c4ds6rv59m6` (key `bouncer-bot`, Benny's keybase), 100 GNOT on testnet.
 
-### Pending on Benny (`bouncer/v1` is live; none of these done as of 22:56 UTC)
-1. `bash scripts/add-attester.sh g1ed4syrr7g54yks8lv36ayluwt56c4ds6rv59m6` (asks for the `bouncer` key password; prints `IsAttester`).
-2. GitHub Actions secrets: `BOUNCER_BOT_MNEMONIC` (bot mnemonic) and `BOUNCER_KEY_PASSWORD` (any password; only protects the runner's temporary keybase).
-Then: trigger `bot` with workflow_dispatch after a `RequestScan` for `vault/v1`, and confirm the Passport and the `data:` SVG badge on testnet gnoweb.
+### First live bot run (2026-11-24, Actions run 45508173768)
+- `RequestScan` for `vault/v1` through the Noticeboard `<gno-form>` + Adena: worked (tx `79025fcf…`, request 1).
+- Bot on Actions (workflow_dispatch, 2m08s): B01 `vault.gno:69` PROVEN (setup: honest Deposit), attestation 1, request closed, report pushed to `reports` (hash matches).
+- Passport on testnet gnoweb: 75 / B / red, details, before/after columns. `Badge()` comes through gnoweb as `<img src="data:image/svg+xml;base64,…">` (checked in HTML, not yet by eye in a browser).
 
 ### Decisions
 - B01 flags only pointers whose type has an exported mutator (readonly taint blocks direct writes).
@@ -59,8 +59,8 @@ Then: trigger `bot` with workflow_dispatch after a `RequestScan` for `vault/v1`,
 - Prover setup candidates are chosen by structure, never by name; setup never replaces the no-setup attempt.
 
 ### Known gaps
-- Bot not yet run on Actions or testnet (waiting on the steps above).
-- `<gno-form>` submit through a browser wallet untested; `data:` SVG verified on gnodev only.
+- Demo mismatch: `vault/v1` scores **75 / B** (one PROVEN High), but the demo script (§15) says 42 / D. Change either the script or the vault.
+- B01 setup evidence shows an empty-address `|  | 0 |` row: under `gno test` the vault's `init` records an empty deployer. Cosmetic, but it shows in the demo.
 - Dependency trust not computed: the bot attests 0/0/0 dependency counts.
 - Week-1 checks still open: scheduled Action speed, name availability.
 - The repo is private, so report links and Actions minutes are limited until it goes public.

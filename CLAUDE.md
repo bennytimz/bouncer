@@ -260,7 +260,7 @@ func Render(path string) string
 
 - **Admin** = the deployer, captured in `init(cur realm)` via `cur.Previous().Address()` (verified on gnodev; under `gno test` that address is empty, so tests set `admin` directly).
 - **Other realms cannot build our types with literals** (`bouncer.Policy{...}` in another realm panics: "cannot allocate ... in realm"). Every exported type another realm passes in needs a constructor in our realm, such as `Custom(min).WithProvenOther()`.
-- **Module path:** `realms/r/bouncer/v0/gnomod.toml` says `gno.land/r/bouncer/v0` for local work. Change it to Benny's address namespace at deploy time.
+- **Module paths:** deployables live in Benny's namespace: `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v0` (registry) and `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1`, `/v2` (demo). Corpus fixtures keep local `gno.land/r/bouncer/corpus/...` paths; they are never deployed as-is.
 - **Author check:** for `gno.land/r/<address>/...` paths, the author is that address, because only it can deploy there. Only claim author verification for address namespaces.
 - **Storage:** `avl.Tree` keyed by package path; `seqid` for request IDs; a second tree per author. Use `avl` over `map` for anything that grows.
 - **Events:** `chain.Emit` on every state change (`ScanRequested`, `Attested`, `Disputed`, `Replied`). The bot reads these via the indexer.

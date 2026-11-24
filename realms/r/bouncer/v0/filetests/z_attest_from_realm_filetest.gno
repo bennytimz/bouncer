@@ -3,7 +3,7 @@ package intruder
 
 // A foreign realm cannot attest.
 
-import bouncer "gno.land/r/bouncer/v0"
+import bouncer "gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v0"
 
 func main(cur realm) {
 	h := "0000000000000000000000000000000000000000000000000000000000000000"

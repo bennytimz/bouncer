@@ -34,21 +34,38 @@ func TestCorpus(t *testing.T) {
 		ruleID := strings.ToUpper(rd.Name())
 		t.Run(ruleID, func(t *testing.T) {
 			dir := filepath.Join(corpusDir, rd.Name())
+			// Fixtures: "vulnerable" and "safe" are required; any other
+			// directory (such as "unseen") is another vulnerable fixture.
+			entries, err := os.ReadDir(dir)
+			if err != nil {
+				t.Fatal(err)
+			}
 			reports := map[string]report.Report{}
-			for _, fixture := range []string{"vulnerable", "safe"} {
-				pkg, err := parse.LoadDir(filepath.Join(dir, fixture))
-				if err != nil {
-					t.Fatalf("%s: %v", fixture, err)
+			for _, e := range entries {
+				if !e.IsDir() {
+					continue
 				}
-				reports[fixture] = report.Scan(pkg, rules.All())
+				pkg, err := parse.LoadDir(filepath.Join(dir, e.Name()))
+				if err != nil {
+					t.Fatalf("%s: %v", e.Name(), err)
+				}
+				reports[e.Name()] = report.Scan(pkg, rules.All())
+			}
+			for _, required := range []string{"vulnerable", "safe"} {
+				if _, ok := reports[required]; !ok {
+					t.Fatalf("missing corpus/%s/%s", rd.Name(), required)
+				}
 			}
 
 			// Invariants that hold regardless of expected.json.
-			if count(reports["vulnerable"], ruleID) == 0 {
-				t.Errorf("vulnerable fixture has no %s finding", ruleID)
-			}
-			if c := count(reports["safe"], ruleID); c != 0 {
-				t.Errorf("safe fixture has %d %s findings, want 0", c, ruleID)
+			for name, rep := range reports {
+				c := count(rep, ruleID)
+				if name == "safe" && c != 0 {
+					t.Errorf("safe fixture has %d %s findings, want 0", c, ruleID)
+				}
+				if name != "safe" && c == 0 {
+					t.Errorf("%s fixture has no %s finding", name, ruleID)
+				}
 			}
 
 			got := encode(t, reports)

@@ -1,0 +1,254 @@
+package prove
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/bennytimz/bouncer/internal/parse"
+	"github.com/bennytimz/bouncer/internal/prove/gen"
+	"github.com/bennytimz/bouncer/internal/report"
+	"github.com/bennytimz/bouncer/internal/rules"
+)
+
+// ---- unit tests: no gno toolchain needed ----
+
+func TestParseEvidence(t *testing.T) {
+	mk := gen.Markers{Nonce: "n1"}
+	out := strings.Join([]string{
+		"noise",
+		mk.Tag(gen.TagBeginBefore), "a: 1", "", mk.Tag(gen.TagEndBefore),
+		mk.Tag(gen.TagObs) + " realm_balance_before 500",
+		mk.Tag(gen.TagCalled),
+		mk.Tag(gen.TagBeginAfter), "a: 2", mk.Tag(gen.TagEndAfter),
+	}, "\n")
+	ev := parseEvidence(out, mk)
+	if !ev.called || ev.before != "a: 1\n" || ev.after != "a: 2" || ev.obs["realm_balance_before"] != "500" {
+		t.Errorf("got %+v", ev)
+	}
+}
+
+// A target's Render output can't forge evidence: markers carry a nonce the
+// target does not know.
+func TestParseEvidenceIgnoresForgedMarkers(t *testing.T) {
+	mk := gen.Markers{Nonce: "real"}
+	forged := gen.Markers{Nonce: "fake"}
+	out := strings.Join([]string{forged.Tag(gen.TagCalled), forged.Tag(gen.TagBeginBefore), "x", forged.Tag(gen.TagEndBefore)}, "\n")
+	if ev := parseEvidence(out, mk); ev.called || ev.hasBefore {
+		t.Errorf("forged markers accepted: %+v", ev)
+	}
+}
+
+func TestNonceDependsOnSource(t *testing.T) {
+	f := rules.Finding{Rule: "B01", File: "a.gno", Line: 3}
+	p1 := &parse.Package{Path: "gno.land/r/x", Files: []*parse.File{{Name: "a.gno", Src: []byte("package x\n")}}}
+	p2 := &parse.Package{Path: "gno.land/r/x", Files: []*parse.File{{Name: "a.gno", Src: []byte("package x \n")}}}
+	if nonce(p1, f) == nonce(p2, f) {
+		t.Error("nonce ignores source")
+	}
+	if nonce(p1, f) != nonce(p1, f) {
+		t.Error("nonce is not deterministic")
+	}
+}
+
+func TestLabelWords(t *testing.T) {
+	// CLAUDE.md §7: use these exact words everywhere.
+	if report.Proven != "PROVEN" || report.NotReproduced != "NOT REPRODUCED" || report.StaticWarning != "STATIC WARNING" {
+		t.Fatal("label words changed")
+	}
+}
+
+// ---- integration tests: run generated exploits with gno ----
+
+func requireGno(t *testing.T) {
+	t.Helper()
+	if _, err := exec.LookPath("gno"); err != nil {
+		if os.Getenv("BOUNCER_REQUIRE_GNO") != "" {
+			t.Fatal("gno not on PATH but BOUNCER_REQUIRE_GNO is set")
+		}
+		t.Skip("gno not on PATH")
+	}
+}
+
+func proveDir(t *testing.T, dir string) report.ProveReport {
+	t.Helper()
+	pkg, err := parse.LoadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep, err := Prove(context.Background(), pkg, rules.Run(pkg, rules.All()), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rep
+}
+
+// Every finding in every vulnerable corpus fixture, including the unseen
+// ones written after the generators, must be PROVEN with evidence.
+func TestCorpusProven(t *testing.T) {
+	requireGno(t)
+	dirs, _ := filepath.Glob("../../corpus/*/*")
+	for _, dir := range dirs {
+		if fi, err := os.Stat(dir); err != nil || !fi.IsDir() || filepath.Base(dir) == "safe" {
+			continue
+		}
+		name := filepath.ToSlash(strings.TrimPrefix(dir, "../../"))
+		t.Run(name, func(t *testing.T) {
+			rep := proveDir(t, dir)
+			if len(rep.Findings) == 0 {
+				t.Fatal("no findings")
+			}
+			for _, f := range rep.Findings {
+				p := f.Proof
+				if p.Label != report.Proven {
+					t.Errorf("%s %s:%d: %s (%s)", f.Rule, f.File, f.Line, p.Label, p.Reason)
+					continue
+				}
+				if p.AttackerSource == "" || p.Before == "" || p.After == "" {
+					t.Errorf("%s %s:%d: PROVEN without full evidence", f.Rule, f.File, f.Line)
+				}
+			}
+		})
+	}
+}
+
+func TestProveDeterministic(t *testing.T) {
+	requireGno(t)
+	a, _ := proveDir(t, "../../corpus/b05/vulnerable").JSON()
+	b, _ := proveDir(t, "../../corpus/b05/vulnerable").JSON()
+	if !bytes.Equal(a, b) {
+		t.Errorf("two runs differ:\n%s\n---\n%s", a, b)
+	}
+}
+
+func writePkg(t *testing.T, path, src string) string {
+	t.Helper()
+	dir := t.TempDir()
+	mod := "module = \"" + path + "\"\ngno = \"0.9\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "gnomod.toml"), []byte(mod), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "x.gno"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dir
+}
+
+func onlyProof(t *testing.T, rep report.ProveReport) report.Proof {
+	t.Helper()
+	if len(rep.Findings) != 1 {
+		t.Fatalf("got %d findings, want 1", len(rep.Findings))
+	}
+	return rep.Findings[0].Proof
+}
+
+func TestNotReproduced(t *testing.T) {
+	requireGno(t)
+	cases := []struct {
+		name, src, reason string
+	}{
+		{"mutator always aborts", `package probe
+
+type Vault struct{ owner address }
+
+func (v *Vault) SetOwner(a address) {
+	panic("frozen")
+	v.owner = a
+}
+
+var vault = &Vault{}
+
+func GetVault() *Vault { return vault }
+
+func Render(_ string) string { return string(vault.owner) }
+`, "the exploit aborted: frozen"},
+
+		{"attack lands but nothing observable changes", `package probe
+
+type Vault struct {
+	owner address
+	note  string
+}
+
+func (v *Vault) SetNote(n string) { v.note = n }
+
+var vault = &Vault{}
+
+func GetVault() *Vault { return vault }
+
+func Render(_ string) string { return "owner: " + string(vault.owner) }
+`, "the attack ran but neither Render() nor the getter's view of the leaked object changed"},
+
+		{"payment checked against the realm's real balance", `package probe
+
+import (
+	"chain/banker"
+	"chain/runtime/unsafe"
+)
+
+var paid int64
+
+func Pay(cur realm) {
+	if !cur.Previous().IsUser() {
+		panic("users only")
+	}
+	amt := unsafe.OriginSend().AmountOf("ugnot")
+	if banker.NewReadonlyBanker().GetCoins(cur.Address()).AmountOf("ugnot") < amt {
+		panic("payment not received")
+	}
+	paid += amt
+}
+
+func Render(_ string) string { return "paid" }
+`, "the exploit aborted: payment not received"},
+
+		{"target does not compile", `package probe
+
+import "gno.land/p/nt/avl/v0"
+
+var t = avl.NewTree()
+
+func Tree() *avl.Tree { return t }
+
+func Render(_ string) string { return undefinedName }
+`, "did not compile"},
+
+		{"no Render to observe", `package probe
+
+import "gno.land/p/nt/avl/v0"
+
+var t = avl.NewTree()
+
+func Tree() *avl.Tree { return t }
+`, "no exploit could be generated: the package has no Render"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			p := onlyProof(t, proveDir(t, writePkg(t, "gno.land/r/bouncer/probe", c.src)))
+			t.Logf("%s: %s", p.Label, p.Reason)
+			if p.Label != report.NotReproduced || !strings.Contains(p.Reason, c.reason) {
+				t.Errorf("got %s (%s), want NOT REPRODUCED containing %q", p.Label, p.Reason, c.reason)
+			}
+		})
+	}
+}
+
+func TestStaticWarningWithoutGenerator(t *testing.T) {
+	requireGno(t)
+	pkg, err := parse.LoadDir("../../corpus/b01/safe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := rules.Finding{Rule: "B99", File: "vault.gno", Line: 1}
+	rep, err := Prove(context.Background(), pkg, []rules.Finding{f}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if p := onlyProof(t, rep); p.Label != report.StaticWarning || p.Attempts != 0 {
+		t.Errorf("got %+v", p)
+	}
+}

@@ -4,12 +4,14 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io"
 	"os"
 
 	"github.com/bennytimz/bouncer/internal/parse"
+	"github.com/bennytimz/bouncer/internal/prove"
 	"github.com/bennytimz/bouncer/internal/report"
 	"github.com/bennytimz/bouncer/internal/rules"
 )
@@ -18,6 +20,7 @@ const usage = `usage: bouncer <command> [flags]
 
 commands:
   scan [-format json|text] <dir>   scan the Gno package in dir
+  prove [flags] <dir>              scan, then run generated exploits for each finding
 `
 
 func main() {
@@ -32,6 +35,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	switch args[0] {
 	case "scan":
 		return scan(args[1:], stdout, stderr)
+	case "prove":
+		return proveCmd(args[1:], stdout, stderr)
 	case "-h", "-help", "--help", "help":
 		fmt.Fprint(stdout, usage)
 		return 0
@@ -77,5 +82,42 @@ func scan(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "bouncer: unknown format %q\n", *format)
 		return 2
 	}
+	return 0
+}
+
+func proveCmd(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("prove", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	gnoBin := fs.String("gno", "gno", "gno binary")
+	maxAttempts := fs.Int("max-attempts", 6, "maximum exploit attempts per finding")
+	keep := fs.Bool("keep", false, "keep temporary workspaces")
+	quiet := fs.Bool("q", false, "no progress output on stderr")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() != 1 {
+		fmt.Fprint(stderr, usage)
+		return 2
+	}
+	pkg, err := parse.LoadDir(fs.Arg(0))
+	if err != nil {
+		fmt.Fprintf(stderr, "bouncer: %v\n", err)
+		return 1
+	}
+	opts := prove.Options{Gno: *gnoBin, MaxAttempts: *maxAttempts, Keep: *keep}
+	if !*quiet {
+		opts.Log = stderr
+	}
+	rep, err := prove.Prove(context.Background(), pkg, rules.Run(pkg, rules.All()), opts)
+	if err != nil {
+		fmt.Fprintf(stderr, "bouncer: %v\n", err)
+		return 1
+	}
+	b, err := rep.JSON()
+	if err != nil {
+		fmt.Fprintf(stderr, "bouncer: %v\n", err)
+		return 1
+	}
+	stdout.Write(b)
 	return 0
 }

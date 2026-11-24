@@ -27,7 +27,9 @@ import (
 type File struct {
 	// Name is the file name relative to the package directory, slash-separated.
 	Name string
-	AST  *ast.File
+	// Src is the file's exact bytes.
+	Src []byte
+	AST *ast.File
 	// Imports maps the local name of each import to its path.
 	Imports map[string]string
 }
@@ -96,7 +98,7 @@ func LoadDir(dir string) (*Package, error) {
 		} else if f.Name.Name != pkg.Name {
 			return nil, fmt.Errorf("%s: package %s, want %s", name, f.Name.Name, pkg.Name)
 		}
-		pkg.Files = append(pkg.Files, &File{Name: name, AST: f, Imports: importNames(f)})
+		pkg.Files = append(pkg.Files, &File{Name: name, Src: src, AST: f, Imports: importNames(f)})
 	}
 
 	mod, err := os.ReadFile(filepath.Join(dir, "gnomod.toml"))

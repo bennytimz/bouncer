@@ -98,6 +98,33 @@ The two guards disagreeing proves the vault saw a non-empty `/e/.../run` caller:
 - B05 evidence uses the banker as well as Render: the vault's and the attacker's ugnot before and after.
 - Tests pull `gno.land/p/nt/uassert/v0` (plus `ufmt`, `onbloc/diff`) from mainnet. This adds to the CI cache.
 
+## Prover (2026-11-24)
+
+`bouncer prove <dir>` scans the package and then runs generated exploits for each finding:
+- **B01:** an attacker-realm filetest.
+- **B05:** a `_test.gno` in a copy of the target.
+
+Each attempt runs in its own temporary workspace: `gnowork.toml`, the target's production files, and one generated file. Filetests run with `--update-golden-tests`, so a completed run exits 0 and a panic is written to the file as `// Error:`. Evidence is read from stdout between marker lines carrying a nonce derived from a hash of the target source. A target cannot forge the markers from its own `Render()` output.
+
+| Label | When |
+|---|---|
+| PROVEN | B01: the mutator call returned, and `Render()` or a fresh getter reading changed. B05: additionally, the realm's own coin balance did not rise by the amount claimed via `OriginSend`. |
+| NOT REPRODUCED | No attempt could be generated, the exploit did not compile, it aborted, nothing observable changed, or the payment actually arrived. The reason is stored. |
+| STATIC WARNING | The rule has no generator. |
+
+### Unseen realms
+
+`corpus/b01/unseen` (token registry) and `corpus/b05/unseen` (ticket sale) were written after the generators. Their first run used unchanged generators:
+
+| Finding | First run | Now |
+|---|---|---|
+| B01 `Listed() []*Token` | PROVEN (`Mint` via the slice) | PROVEN |
+| B01 `BySymbol(symbol) *Token` | PROVEN (key `"GNOT"` taken from the source) | PROVEN |
+| B01 `NextListingID() *seqid.ID` | **NOT REPRODUCED**: `Next()` ran, but `Render()` does not show the counter | PROVEN via getter evidence (counter 1 → 2, re-read through a fresh `NextListingID()` call) |
+| B05 `BuyTicket(cur, eventID)` | PROVEN on attempt 1 (amount from `ticketPrice`, event ID `"gnome-con"` from the source) | PROVEN |
+
+The one change made after the first run is generic. For known `/p/` types, the generator reads the leaked object through the public getter before the attack and through a fresh getter call after it (CLAUDE.md §7: "Render() output (or a public getter)").
+
 ## Week-1 checklist
 
 - [x] `testing` helpers can simulate an attacker realm (B01: filetest `PKGPATH`) and a MsgRun payment bypass (B05: `SetRealm` + `runtime.NewRealm` + `SetOriginSend`)

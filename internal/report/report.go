@@ -31,12 +31,14 @@ func Scan(pkg *parse.Package, rs []rules.Rule) Report {
 
 // JSON encodes r with two-space indentation and a trailing newline.
 // HTML escaping is off so messages read as written.
-func (r Report) JSON() ([]byte, error) {
+func (r Report) JSON() ([]byte, error) { return encode(r) }
+
+func encode(v any) ([]byte, error) {
 	var buf bytes.Buffer
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
 	enc.SetIndent("", "  ")
-	if err := enc.Encode(r); err != nil {
+	if err := enc.Encode(v); err != nil {
 		return nil, err
 	}
 	return buf.Bytes(), nil

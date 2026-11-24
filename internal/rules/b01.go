@@ -80,10 +80,70 @@ func unversioned(path string) string {
 	return path
 }
 
+// LeakShape is how a leaked pointer is returned.
+type LeakShape string
+
+const (
+	ShapePointer LeakShape = "pointer" // *T
+	ShapeSlice   LeakShape = "slice"   // []*T
+	ShapeMap     LeakShape = "map"     // map[K]*T
+)
+
+// B01Leak is one B01 match, with the detail an exploit generator needs.
+type B01Leak struct {
+	File *parse.File
+	// Func is the leaking getter.
+	Func *ast.FuncDecl
+	// Result is the index of the leaking result; NumResults is how many
+	// results Func has.
+	Result, NumResults int
+	ResultType         ast.Expr
+	Shape              LeakShape
+	// Type is T's name: "Vault" for a local type, "avl.Tree" for an
+	// imported one (using the file's local import name).
+	Type string
+	// ImportPath is T's package for an imported type ("" for local).
+	ImportPath string
+	// Mutators are T's exported mutating methods, sorted.
+	Mutators []string
+	// StateVar is the package variable the returned value is rooted at.
+	StateVar string
+	// Pos is the position of the leaking return value.
+	Pos token.Pos
+}
+
+// Finding converts the leak into a scanner finding.
+func (l B01Leak) Finding(pkg *parse.Package) Finding {
+	pos := at(pkg, l.Pos)
+	name := l.Func.Name.Name
+	return Finding{
+		Rule:     "B01",
+		Severity: High,
+		File:     pos.Filename,
+		Line:     pos.Line,
+		Column:   pos.Column,
+		Func:     name,
+		Message: fmt.Sprintf(
+			"%s returns %s pointing into package state %q. %s has exported mutators (%s): any realm can call them on the returned pointer and the write commits under this realm's authority.",
+			name, exprString(l.ResultType), l.StateVar, l.Type, strings.Join(l.Mutators, ", ")),
+		Fix:   "Return a copy or plain values (for example a []Entry of values, or a single field), never a pointer into package state. Keep mutating methods unexported and reach them only through crossing functions that check the caller.",
+		Guide: "§5.1, §5.1a",
+	}
+}
+
 func (B01) Check(pkg *parse.Package) []Finding {
+	var out []Finding
+	for _, l := range B01Leaks(pkg) {
+		out = append(out, l.Finding(pkg))
+	}
+	return out
+}
+
+// B01Leaks returns every B01 match in pkg, in source order.
+func B01Leaks(pkg *parse.Package) []B01Leak {
 	state := packageVars(pkg)
 	local := localMutators(pkg)
-	var out []Finding
+	var out []B01Leak
 	for _, f := range pkg.Files {
 		for _, d := range f.AST.Decls {
 			fn, ok := d.(*ast.FuncDecl)
@@ -100,17 +160,14 @@ func (B01) Check(pkg *parse.Package) []Finding {
 					results = append(results, r.Type)
 				}
 			}
-			type leak struct {
-				typ      string
-				mutators []string
-			}
-			leaks := map[int]leak{}
+			targets := map[int]B01Leak{}
 			for i, rt := range results {
-				if typ, muts := mutableTarget(rt, f, local); muts != nil {
-					leaks[i] = leak{typ, muts}
+				if l, ok := mutableTarget(rt, f, local); ok {
+					l.File, l.Func, l.Result, l.NumResults, l.ResultType = f, fn, i, len(results), rt
+					targets[i] = l
 				}
 			}
-			if len(leaks) == 0 {
+			if len(targets) == 0 {
 				continue
 			}
 			shadow := localNames(fn)
@@ -121,7 +178,7 @@ func (B01) Check(pkg *parse.Package) []Finding {
 					return true
 				}
 				for i, e := range ret.Results {
-					lk, ok := leaks[i]
+					l, ok := targets[i]
 					if !ok || reported[i] {
 						continue
 					}
@@ -130,20 +187,8 @@ func (B01) Check(pkg *parse.Package) []Finding {
 						continue
 					}
 					reported[i] = true
-					pos := at(pkg, e.Pos())
-					out = append(out, Finding{
-						Rule:     "B01",
-						Severity: High,
-						File:     pos.Filename,
-						Line:     pos.Line,
-						Column:   pos.Column,
-						Func:     fn.Name.Name,
-						Message: fmt.Sprintf(
-							"%s returns %s pointing into package state %q. %s has exported mutators (%s): any realm can call them on the returned pointer and the write commits under this realm's authority.",
-							fn.Name.Name, exprString(results[i]), id.Name, strings.TrimLeft(lk.typ, "*"), strings.Join(lk.mutators, ", ")),
-						Fix:   "Return a copy or plain values (for example a []Entry of values, or a single field), never a pointer into package state. Keep mutating methods unexported and reach them only through crossing functions that check the caller.",
-						Guide: "§5.1, §5.1a",
-					})
+					l.StateVar, l.Pos = id.Name, e.Pos()
+					out = append(out, l)
 				}
 				return true
 			})
@@ -153,37 +198,61 @@ func (B01) Check(pkg *parse.Package) []Finding {
 }
 
 // mutableTarget reports whether a result type is *T, []*T or map[K]*T for
-// a T with mutators, returning T's name and its mutator methods.
-func mutableTarget(t ast.Expr, f *parse.File, local map[string][]string) (string, []string) {
+// a T with mutators. The returned leak has Shape, Type, ImportPath and
+// Mutators set.
+func mutableTarget(t ast.Expr, f *parse.File, local map[string][]string) (B01Leak, bool) {
 	switch x := t.(type) {
 	case *ast.ParenExpr:
 		return mutableTarget(x.X, f, local)
 	case *ast.ArrayType:
-		return mutableTarget(x.Elt, f, local)
+		// Slices and arrays alike: copying an array of pointers still
+		// copies the pointers.
+		l, ok := pointerTarget(x.Elt, f, local)
+		l.Shape = ShapeSlice
+		return l, ok
 	case *ast.MapType:
-		return mutableTarget(x.Value, f, local)
-	case *ast.StarExpr:
-		switch el := x.X.(type) {
-		case *ast.Ident:
-			if m := local[el.Name]; m != nil {
-				return el.Name, m
-			}
-		case *ast.SelectorExpr:
-			pkgID, ok := el.X.(*ast.Ident)
-			if !ok {
-				return "", nil
-			}
-			path, ok := f.Imports[pkgID.Name]
-			if !ok {
-				return "", nil
-			}
-			if m := knownMutators[unversioned(path)][el.Sel.Name]; m != nil {
-				return pkgID.Name + "." + el.Sel.Name, m
-			}
+		l, ok := pointerTarget(x.Value, f, local)
+		l.Shape = ShapeMap
+		return l, ok
+	}
+	l, ok := pointerTarget(t, f, local)
+	l.Shape = ShapePointer
+	return l, ok
+}
+
+func pointerTarget(t ast.Expr, f *parse.File, local map[string][]string) (B01Leak, bool) {
+	star, ok := t.(*ast.StarExpr)
+	if !ok {
+		return B01Leak{}, false
+	}
+	switch el := star.X.(type) {
+	case *ast.Ident:
+		if m := local[el.Name]; m != nil {
+			return B01Leak{Type: el.Name, Mutators: m}, true
+		}
+	case *ast.SelectorExpr:
+		pkgID, ok := el.X.(*ast.Ident)
+		if !ok {
+			return B01Leak{}, false
+		}
+		path, ok := f.Imports[pkgID.Name]
+		if !ok {
+			return B01Leak{}, false
+		}
+		if m := knownMutators[unversioned(path)][el.Sel.Name]; m != nil {
+			return B01Leak{Type: pkgID.Name + "." + el.Sel.Name, ImportPath: path, Mutators: m}, true
 		}
 	}
-	return "", nil
+	return B01Leak{}, false
 }
+
+// KnownMutators returns the mutator methods of an imported type, or nil.
+func KnownMutators(importPath, typeName string) []string {
+	return knownMutators[unversioned(importPath)][typeName]
+}
+
+// UnversionedPath strips a trailing /vN from an import path.
+func UnversionedPath(path string) string { return unversioned(path) }
 
 // localMutators maps each type declared in pkg to its exported
 // pointer-receiver methods that write the receiver.

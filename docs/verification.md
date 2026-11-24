@@ -125,12 +125,33 @@ Each attempt runs in its own temporary workspace: `gnowork.toml`, the target's p
 
 The one change made after the first run is generic. For known `/p/` types, the generator reads the leaked object through the public getter before the attack and through a fresh getter call after it (CLAUDE.md §7: "Render() output (or a public getter)").
 
+## Registry realm (2026-11-24)
+
+`realms/r/bouncer/v0` is checked three ways:
+- `gno test` (10 tests and 4 filetests);
+- the self-scan (`TestSelfScan`: no findings);
+- end to end on a local **gnodev** node with real `gnokey` transactions.
+
+| Question | Result |
+|---|---|
+| What does `init(cur realm)` see as `cur.Previous()` on a chain? | **The deployer.** On gnodev, `Admin()` returned the deploy key `g1jg8m…qf5` (test1), which is also the first attester. Under `gno test` the deploying user has an **empty** address, so `init` only takes a valid one, and tests set `admin` directly. |
+| Request, attest, events | `RequestScan` emits `ScanRequested` (7.5M gas). `Attest` closes the request, emits `ScanRequestFinished` and `Attested`, and computes 50 / D / not-recommended from two PROVEN High findings (13.9M gas). |
+| `Check()` from another realm | **Works, with one constraint.** A `lending` realm deployed with `addpkg` gets `Check(Strict())` false for the B01 vulnerable vault and true for the safe one. **A foreign realm cannot write a `bouncer.Policy{...}` literal**: `cannot allocate gno.land/r/bouncer/v0.Policy in realm ...` (guide §7.3). Custom policies use `Custom(min).With...()`. Pinned by `z_policy_literal_filetest.gno`. |
+| `<gno-form exec>` in gnoweb | Renders as `<form class="gno-form" ... data-controller="form-exec">` with the `pkgpath` input. Submitting needs a browser wallet, so it was not exercised headless. |
+| Render cost | Passport ≈ 4.7M gas, Noticeboard ≈ 1M. The query limit is `DefaultQueryMaxGas` = 3,000,000,000. |
+| IPFS links | gnoweb rewrites ipfs.io links to `ipfs.filebase.io`, so the Passport links there directly. |
+
+### Test gotchas
+
+- **`testing.SetRealm` applies to the frame that calls it.** Called from a helper, it is lost when the helper returns, and the next crossing call runs as the default caller. Call it inline right before the crossing call.
+- Use `uassert.AbortsWithMessage(t, cur, msg, func() { F(cross(cur), ...) })`. A `func(cur realm) { F(cur, ...) }` closure calls `F` without crossing, and its panic escapes.
+
 ## Week-1 checklist
 
 - [x] `testing` helpers can simulate an attacker realm (B01: filetest `PKGPATH`) and a MsgRun payment bypass (B05: `SetRealm` + `runtime.NewRealm` + `SetOriginSend`)
 - [ ] `vm/qfile` returns a package's full source on testnet
 - [ ] gnoweb renders a `data:` SVG inside a Markdown image
-- [ ] `<gno-form exec>` works for `RequestScan`
-- [ ] `Check()` can be called cross-realm as designed under crossing rules
+- [~] `<gno-form exec>` works for `RequestScan`: renders as an exec form in gnoweb (gnodev); submitting through a wallet is not yet tested
+- [x] `Check()` can be called cross-realm under crossing rules (gnodev, `lending` realm). Policies come from constructors, not literals.
 - [ ] A scheduled GitHub Action run is fast enough
 - [ ] The name "Bouncer" isn't taken in awesome-gno or on DoraHacks

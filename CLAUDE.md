@@ -166,6 +166,7 @@ Labels (use these exact words everywhere):
 Implementation notes:
 
 - First choice: run in `gno test`. **Verified for B01 (see `docs/verification.md`):** the attacker realm is a filetest with `// PKGPATH: gno.land/r/bouncer/attacker` and `func main(cur realm)`, importing the victim, with before/after `Render()` pinned in `// Output:`. The testing helpers (`testing.SetRealm`, `NewCodeRealm`, `NewUserRealm`, `SetOriginSend`, `MakeRealm`, ...) live in `gnovm/tests/stdlibs/testing/`. Fallback: a local `gnodev` chain with real transactions via gnokey.
+- In `_test.gno`, `testing.SetRealm` applies to the **frame that calls it**: call it inline right before the crossing call, never inside a helper.
 - `// TypeCheckError:` does **not** work in package filetests (gnovm-internal only). A generated exploit that doesn't compile is **NOT REPRODUCED**. Run each exploit in its own temporary package so one compile error can't fail the others.
 - B01 note: readonly taint blocks *direct* writes through a leaked pointer. The exploit is a call to a *mutating method* on it. Only flag pointer returns whose type has a mutator.
 - Cross-realm panics abort the whole transaction, and `recover()` in another realm can't catch them. So a proof is a clean pass/fail.
@@ -223,7 +224,9 @@ func Badge(pkgpath string) string                     // Markdown image with a d
 func Render(path string) string
 ```
 
-- **Admin** = the deployer, captured in `init(cur realm)` via `cur.Previous().Address()`.
+- **Admin** = the deployer, captured in `init(cur realm)` via `cur.Previous().Address()` (verified on gnodev; under `gno test` that address is empty, so tests set `admin` directly).
+- **Other realms cannot build our types with literals** (`bouncer.Policy{...}` in another realm panics: "cannot allocate ... in realm"). Every exported type another realm passes in needs a constructor in our realm, such as `Custom(min).WithProvenOther()`.
+- **Module path:** `realms/r/bouncer/v0/gnomod.toml` says `gno.land/r/bouncer/v0` for local work. Change it to Benny's address namespace at deploy time.
 - **Author check:** for `gno.land/r/<address>/...` paths, the author is that address, because only it can deploy there. Only claim author verification for address namespaces.
 - **Storage:** `avl.Tree` keyed by package path; `seqid` for request IDs; a second tree per author. Use `avl` over `map` for anything that grows.
 - **Events:** `chain.Emit` on every state change (`ScanRequested`, `Attested`, `Disputed`, `Replied`). The bot reads these via the indexer.

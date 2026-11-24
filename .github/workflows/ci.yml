@@ -1,0 +1,86 @@
+name: ci
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: "1.27.4"
+  # Pinned gno toolchain: the commit everything in docs/verification.md was
+  # checked against. Bump deliberately, together with that file.
+  GNO_COMMIT: f0f9c70fc7004d6a67d8cdafccff7128c625267b
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache-dependency-path: go.mod
+
+      # The gno binary embeds the path of its source checkout (GNOROOT) and
+      # reads the stdlibs from there, so cache both together.
+      - name: Restore gno toolchain
+        id: gno-toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/gno
+            ~/go/bin/gno
+          key: gno-${{ runner.os }}-go${{ env.GO_VERSION }}-${{ env.GNO_COMMIT }}
+
+      - name: Build gno toolchain
+        if: steps.gno-toolchain.outputs.cache-hit != 'true'
+        run: |
+          git init -q ~/gno
+          cd ~/gno
+          git remote add origin https://github.com/gnolang/gno.git
+          git fetch -q --depth 1 origin "$GNO_COMMIT"
+          git checkout -q FETCH_HEAD
+          make install.gno
+
+      - name: Put gno on PATH
+        run: |
+          echo "$HOME/go/bin" >> "$GITHUB_PATH"
+          "$HOME/go/bin/gno" version
+
+      # gno test downloads /p/ dependencies that are not in the workspace
+      # (avl, seqid, uassert, ...) from mainnet into $GNOHOME/pkg/mod.
+      - name: Gno module cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.config/gno/pkg/mod
+          key: gnomod-${{ env.GNO_COMMIT }}-${{ hashFiles('**/gnomod.toml', '**/*.gno') }}
+          restore-keys: gnomod-${{ env.GNO_COMMIT }}-
+
+      - name: Go format and vet
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then echo "gofmt needed:"; echo "$unformatted"; exit 1; fi
+          go vet ./...
+
+      - name: Corpus check (scanner output must match expected.json)
+        run: go test -count=1 -v -run TestCorpus ./internal/rules
+
+      - name: Go tests (scanner, prover, generated exploits)
+        env:
+          BOUNCER_REQUIRE_GNO: "1"
+        run: go test -count=1 ./...
+
+      - name: gno fmt
+        run: gno fmt -diff ./corpus/...
+
+      - name: gno lint
+        run: gno lint ./corpus/...
+
+      - name: gno test
+        run: gno test ./corpus/...

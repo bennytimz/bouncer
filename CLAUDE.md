@@ -11,47 +11,65 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 
 ---
 
-## Status (keep this current; last updated 2026-11-24)
+## Status (keep this current; last updated 2026-11-24 03:21 UTC)
 
-### Done
-- **Toolchain:** Go 1.27.4 and gno (pinned commit, see `ci.yml`) in WSL. `gno test` works.
-- **Spikes:** B01 proven in a filetest (attacker `PKGPATH` realm); B05 proven in a `_test.gno` (`SetRealm` with a `/e/<addr>/run` realm). Details in `docs/verification.md`.
-- **Scanner** (`bouncer scan`): package loader, B01 and B05, corpus check against `expected.json`, self-scan test.
-- **Prover** (`bouncer prove`): B01 and B05 generators built from findings, one temp dir per attempt, §7 labels, evidence in the JSON report. All 7 findings across `vulnerable/` and `unseen/` are PROVEN.
-- **Corpus:** b01 and b05, each with `vulnerable/`, `safe/` and `unseen/` (token registry, ticket sale).
-- **Passport**: per finding the meaning, danger, vulnerable snippet, fix with example, why it works, and for PROVEN the exploit with before/after evidence; versions table across `/vN`; live badge.
-- **Badge** (`realms/p/bouncer/badge/v0`): pure SVG builder; `Badge(pkgpath)` in the registry.
-- **Scanner bot** (`bouncer bot prepare|submit|once`, `.github/workflows/bot.yml`): tested end to end on gnodev.
-- **CI** (`.github/workflows/ci.yml`): Go checks, corpus, self-scan, prover integration tests, gno fmt/lint/test, with toolchain and mod caches.
-- **Registry realm** (`realms/r/bouncer/v1`): requests, attestations (realm computes score, grade and verdict), disputes, author replies, attesters, `Check()` with Strict/Standard/Custom, Noticeboard and Passport pages. Verified on gnodev with real gnokey transactions.
+### Done (all on `main`)
+- **Scanner** (`bouncer scan`): loader, B01 and B05, corpus check against `expected.json`, self-scan test.
+- **Prover** (`bouncer prove`): B01 and B05 generators from findings, one temp dir per attempt, §7 labels, evidence in the JSON report. **Honest-user setup phase** seeds state through the target's own crossing functions before the attack (§7). All 8 corpus and demo findings PROVEN, 6 with a setup.
+- **Corpus:** b01 and b05, each with `vulnerable/`, `safe/`, `unseen/`.
+- **Registry realm** (`realms/r/bouncer/v1`): requests, attestations (realm computes score, grade, verdict), disputes, replies, attesters, `Check()` (Strict/Standard/Custom), Noticeboard, **Passport** (meaning, danger, snippet, fix + example, why it works, PROVEN exploit + before/after, versions table), **`Badge()`**, bot reads (`OpenRequestsText`, `LatestHashes`), `AddDetail`.
+- **Badge package** (`realms/p/bouncer/badge/v0`): pure SVG builder.
+- **Scanner bot** (`bouncer bot prepare|submit|once`, `.github/workflows/bot.yml`, every 30 min + manual): tested end to end on gnodev. Reports go to the `reports` branch (not IPFS).
+- **Demo vault** (`demo/vault/v1` with the `Ledger()` leak, `v2` fixed).
+- **CI** (`ci.yml`) pinned to the onyx release (v1.8.0-rc.1, `fc79041f4`).
+- **Flaky prover test:** 120/120 runs passed (60 on the old commit, 60 on the new one, both under load); not reproduced. If it shows up in CI, save the full output.
+
+### Testnet (onyx-1) package states at 03:21 UTC
+Deploys are inert until the approver enables them; check https://gpas.onyx.testnets.gno.land/?path=<pkgpath>.
+
+| Package | State |
+|---|---|
+| `gno.land/p/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/badge/v0` | inert; passed, enabling at 03:54Z |
+| `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v1` | inert; in review queue (waits for the badge import) |
+| `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v0` | **live**; older test deploy (no Passport details, badge or bot reads); do not use |
+| `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1` | inert; in review queue |
+| `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v2` | inert; in review queue |
+
+Final registry deploy: **Dec 12**, at the next free `/vN`.
+
+### Bot
+- Address: `g1ed4syrr7g54yks8lv36ayluwt56c4ds6rv59m6` (key `bouncer-bot`, Benny's keybase), 100 GNOT on testnet.
+
+### Pending on Benny (once `bouncer/v1` is live)
+1. `bash scripts/add-attester.sh g1ed4syrr7g54yks8lv36ayluwt56c4ds6rv59m6` (asks for the `bouncer` key password; prints `IsAttester`).
+2. GitHub Actions secrets: `BOUNCER_BOT_MNEMONIC` (bot mnemonic) and `BOUNCER_KEY_PASSWORD` (any password; only protects the runner's temporary keybase).
+Then: trigger `bot` with workflow_dispatch after a `RequestScan` for `vault/v1`, and confirm the Passport and the `data:` SVG badge on testnet gnoweb.
 
 ### Decisions
 - B01 flags only pointers whose type has an exported mutator (readonly taint blocks direct writes).
 - A generated exploit that does not compile or does not land is NOT REPRODUCED, never "safe".
-- B01 evidence may come from `Render()` or from a fresh call to the same public getter (needed when `Render()` hides the mutated state).
-- The realm recomputes score, grade and verdict from attested findings; attesters cannot submit a score.
+- B01 evidence may come from `Render()` or a fresh call to the same public getter.
+- The realm recomputes score, grade and verdict; attesters cannot submit a score.
 - Other realms build policies with `Custom(n).With...()`; a `bouncer.Policy{}` literal in a foreign realm panics.
 - `testing.SetRealm` is called inline in tests, never in helpers.
-- Passport details (snippet, exploit, evidence) are posted after `Attest` with `AddDetail`, set once per finding, by the same attester, 32 KB cap per attestation; the full report is on the repo's `reports` branch.
-- A rule that disappears between scans is "resolved" only if it was PROVEN; a vanished warning is "no longer detected".
-- Versions of a package are grouped by their `/vN` suffix; the Passport shows every version and what changed.
-- The badge color follows the verdict, not the grade (a B with a PROVEN High is red). `p/<address>/bouncer/badge/v0` is a pure SVG builder; `Badge()` lives in the registry and links to the Passport.
+- Passport details go in with `AddDetail` after `Attest`, set once per finding, by the same attester, 32 KB cap per attestation.
+- A rule that disappears is "resolved" only if it was PROVEN; a vanished warning is "no longer detected".
+- Versions are grouped by `/vN`; badge color follows the verdict, not the grade.
+- Reports on the GitHub `reports` branch, not IPFS; links resolve once the repo is public.
+- Prover setup candidates are chosen by structure, never by name; setup never replaces the no-setup attempt.
 
 ### Known gaps
-- CI run on GitHub not yet observed from here (Benny checks the Actions tab).
-- `<gno-form>` submit through a browser wallet untested.
-- Week-1 checks still open: `vm/qfile` on testnet, `data:` SVG in gnoweb, scheduled Action speed, name availability.
-- Rules beyond B01/B05 not written, so the self-scan only covers those two.
-- Bot built and tested on gnodev; not yet run on Actions. Needs: the new registry deployed (the parked `bouncer/v0` is the older code, without `OpenRequestsText`, `LatestHashes`, `AddDetail` or `Badge`), a bot key added with `AddAttester`, and the two secrets in `bot.yml`. Report links use `raw.githubusercontent.com`, which only resolves once the repo is public.
-- Dependency trust is not computed; the bot attests 0/0/0 dependency counts for now.
-- One unexplained failure of `go test ./internal/prove` was seen once on the onyx toolchain under load (output lost); a 60-run loop was run to reproduce it (see `docs/verification.md`).
-- Testnet: badge package and `bouncer/v1` submitted 2026-11-24 ~02:54Z (badge passed, live at 03:54Z; v1 queued). Then: `add-attester.sh` for the bot, GitHub secrets, first bot run.
-- Testnet: registry and demo vaults submitted 2026-11-24 and waiting for the approver (registry passed; see `docs/verification.md`).
+- Bot not yet run on Actions or testnet (waiting on the steps above).
+- `<gno-form>` submit through a browser wallet untested; `data:` SVG verified on gnodev only.
+- Dependency trust not computed: the bot attests 0/0/0 dependency counts.
+- Week-1 checks still open: scheduled Action speed, name availability.
+- The repo is private, so report links and Actions minutes are limited until it goes public.
 
-### Next steps (in order)
-1. Deploy the badge package and the new registry (Passport, badge, bot reads) to `onyx-1`; `v0` cannot be overwritten.
-2. Bot key, `AddAttester`, GitHub secrets; first bot run on Actions.
-3. Dependency trust, then README and the demo.
+### Next features (in order)
+1. Dependency trust (Verified / At risk / Unverified; direct vs indirect) in the bot and the Passport.
+2. Training Grounds for B01 and B05 (vulnerable fixtures deployed as practice targets, plus `Claim()`).
+3. B03 generator.
+4. CI gate (`bouncer gate` + GitHub Action) and the agent skill.
 
 ---
 

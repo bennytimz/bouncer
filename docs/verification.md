@@ -191,6 +191,10 @@ Design: `prepare` (fetch, scan, prove: runs untrusted code, no secrets) and `sub
 
 Not yet run on GitHub Actions or testnet: the registry with these functions is not deployed yet.
 
+## Flaky prover test (2026-11-24)
+
+One unexplained `go test ./internal/prove` failure was seen once on the onyx toolchain (output lost). Reproduction attempt: 60 runs on the commit before the setup phase and 60 on the commit after it, run concurrently for extra load, full output saved on any failure. Result: **120/120 passed**, nothing to fix. If it recurs in CI, keep the full log.
+
 ## Week-1 checklist
 
 - [x] `testing` helpers can simulate an attacker realm (B01: filetest `PKGPATH`) and a MsgRun payment bypass (B05: `SetRealm` + `runtime.NewRealm` + `SetOriginSend`)

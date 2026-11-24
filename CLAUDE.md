@@ -11,6 +11,40 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 
 ---
 
+## Status (keep this current; last updated 2026-11-24)
+
+### Done
+- **Toolchain:** Go 1.27.4 and gno (pinned commit, see `ci.yml`) in WSL. `gno test` works.
+- **Spikes:** B01 proven in a filetest (attacker `PKGPATH` realm); B05 proven in a `_test.gno` (`SetRealm` with a `/e/<addr>/run` realm). Details in `docs/verification.md`.
+- **Scanner** (`bouncer scan`): package loader, B01 and B05, corpus check against `expected.json`, self-scan test.
+- **Prover** (`bouncer prove`): B01 and B05 generators built from findings, one temp dir per attempt, §7 labels, evidence in the JSON report. All 7 findings across `vulnerable/` and `unseen/` are PROVEN.
+- **Corpus:** b01 and b05, each with `vulnerable/`, `safe/` and `unseen/` (token registry, ticket sale).
+- **CI** (`.github/workflows/ci.yml`): Go checks, corpus, self-scan, prover integration tests, gno fmt/lint/test, with toolchain and mod caches.
+- **Registry realm** (`realms/r/bouncer/v0`): requests, attestations (realm computes score, grade and verdict), disputes, author replies, attesters, `Check()` with Strict/Standard/Custom, Noticeboard and Passport pages. Verified on gnodev with real gnokey transactions.
+
+### Decisions
+- B01 flags only pointers whose type has an exported mutator (readonly taint blocks direct writes).
+- A generated exploit that does not compile or does not land is NOT REPRODUCED, never "safe".
+- B01 evidence may come from `Render()` or from a fresh call to the same public getter (needed when `Render()` hides the mutated state).
+- The realm recomputes score, grade and verdict from attested findings; attesters cannot submit a score.
+- Other realms build policies with `Custom(n).With...()`; a `bouncer.Policy{}` literal in a foreign realm panics.
+- `testing.SetRealm` is called inline in tests, never in helpers.
+
+### Known gaps
+- CI run on GitHub not yet observed from here (Benny checks the Actions tab).
+- `<gno-form>` submit through a browser wallet untested.
+- Week-1 checks still open: `vm/qfile` on testnet, `data:` SVG in gnoweb, scheduled Action speed, name availability.
+- Passport has no code snippets or exploit display yet; no badge; no bot.
+- Rules beyond B01/B05 not written, so the self-scan only covers those two.
+
+### Next steps (in order)
+1. Move module paths to `g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj` and deploy the registry and demo vaults to `onyx-1`.
+2. Passport page with code snippets, fixes and proven exploits.
+3. Badge package (`p/<address>/bouncer/badge/v0`).
+4. Scanner bot (`bot.yml`, `bouncer bot --once`).
+
+---
+
 ## 1. How to work in this repo (read first)
 
 1. **Verify Gno APIs against source; don't rely on memory.** Gno changed a lot in 2026 (interrealm v2, `cur realm`, `chain/runtime/unsafe`). Before using any stdlib function, check it in `github.com/gnolang/gno` (`gnovm/stdlibs/`, `examples/gno.land/`) or the docs. If gnomcp is installed, use `gno_read` / `gno_eval` against testnet. If something in this file disagrees with the current Gno source, the source wins. Fix this file and tell Benny.

@@ -1,0 +1,342 @@
+# CLAUDE.md — Bouncer
+
+> **Bouncer: no exploit, no claim.**
+> A security scanner for Gno.land realms. It checks code against the Gno core team's security guide, proves serious bugs with a working attacker realm, and records the verdict on-chain so other realms can check it before they integrate.
+
+This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). The goal is **1st place**.
+
+- **Submission deadline:** Dec 18, 2026, 02:00 WAT (01:00 UTC). **We submit on Dec 17.**
+- **Full spec (source of truth for features):** https://claude.ai/artifact/YNvh19qt8JqyVCjHjoRxJo
+- **Owner:** Benny (GitHub: `Bennytimz`)
+
+---
+
+## 1. How to work in this repo (read first)
+
+1. **Verify Gno APIs against source; don't rely on memory.** Gno changed a lot in 2026 (interrealm v2, `cur realm`, `chain/runtime/unsafe`). Before using any stdlib function, check it in `github.com/gnolang/gno` (`gnovm/stdlibs/`, `examples/gno.land/`) or the docs. If gnomcp is installed, use `gno_read` / `gno_eval` against testnet. If something in this file disagrees with the current Gno source, the source wins. Fix this file and tell Benny.
+2. **Write tests first, using the corpus.** Every rule starts as a vulnerable fixture plus a safe fixture plus the expected output (section 6). Only then write the rule.
+3. **Small, working steps.** Keep `main` green. Run `go test ./...` and `gno test ./...` before every commit.
+4. **Never cut the must-haves to add extras** (section 4). Technical quality is 40% of the score.
+5. **Ask Benny before** any mainnet transaction, any spend of real GNOT, or publishing anything about a specific mainnet realm's findings.
+
+### Environment
+
+- Benny uses **Claude Code on Windows / PowerShell**, with **WSL Ubuntu** available.
+- Run the **Gno toolchain (`gno`, `gnokey`, `gnodev`) in WSL**. Install from source per https://docs.gno.land/builders/install. Do git/GitHub operations from whichever side the repo is cloned on, and keep identity consistent (below).
+- The Go CLI must work on Windows and Linux. **Normalize paths with `filepath.ToSlash` before comparing or matching.** A Windows scan that silently reports zero findings because of backslashes is a known failure mode here. If a scan looks suspiciously clean, spot-check the raw files.
+- **Free tools only.** No paid APIs, no paid hosting. The scanner bot runs on GitHub Actions (free for public repos).
+
+### Git rules
+
+- Commit as **Bennytimz** (primary account). Set `user.name` / `user.email` repo-locally.
+- **No Claude attribution anywhere.** No "Generated with Claude Code", no `Co-Authored-By: Claude` trailers in commits or PRs. Make sure `~/.claude/settings.json` has `"includeCoAuthoredBy": false`.
+- **Never commit keys, mnemonics or `.env` files.** The bot key lives only in GitHub Actions secrets. Add `.gitignore` entries up front.
+- Conventional commits (`feat(scan): add B01 rule`, `test(corpus): b05 fixtures`).
+
+---
+
+## 2. Hackathon requirements (must all be true at submission)
+
+- [ ] Live deployment on the Gno.land **testnet** (Onyx, `onyx-1`), with deployment links
+- [ ] Public GitHub repo
+- [ ] Real Gno component (our realms and packages)
+- [ ] README: what it does and how to use it
+- [ ] **Demo video with a voice-over.** Smooth female voice. Never silent.
+- [ ] Short project description for DoraHacks
+- [ ] **No "Gno" prefix** in the project name or branding, and nothing implying an official Gno.land connection. "Bouncer" is fine.
+
+Judging: technical quality 40%, user appeal 20%, creativity 20%, docs and demo 20%.
+
+---
+
+## 3. The product: one journey
+
+Everything serves this flow, and the demo shows it end to end with one vault realm:
+
+1. **Request:** an author calls `RequestScan(pkgpath)` from a gnoweb form.
+2. **Scan:** the scanner bot runs `bouncer scan` on the package source.
+3. **Prove:** `bouncer prove` writes an attacker realm and runs it.
+4. **Fix:** the Passport page explains each finding and its fix.
+5. **Attest:** the fixed `/v2` is scanned again. Its history shows what changed.
+6. **Verify:** other realms call `Check(pkgpath, policy)` and refuse packages that fail.
+
+---
+
+## 4. Scope
+
+### Must have (never cut)
+1. **Scanner + test corpus** (`bouncer scan`)
+2. **Exploit prover** (`bouncer prove`), with generators for **B01 and B05**
+3. **Registry realm**: scan requests, attestations, disputes, plus the **scanner bot**
+4. **Security Passport** pages in gnoweb (findings, fixes, version history)
+5. **Score, grade and verdict** (public, deterministic formula)
+6. **Live badge**: `Badge(pkgpath)` returning a `data:` SVG image
+7. **Self-scan**: Bouncer's own realm is scanned and attested by Bouncer
+
+### Should have
+- `Check()` integration policies (Strict, Standard, Custom)
+- Dependency trust (Verified / At risk / Unverified; direct vs indirect)
+- Training Grounds (vulnerable fixtures deployed as live practice targets, plus `Claim()`)
+- CI gate (`bouncer gate` + GitHub Action) and agent skill for gnomcp users
+- Mainnet census of the top 100 realms (**aggregate numbers only**)
+- B03 generator, then B09
+
+### Later (do not build now)
+Bounties with commit-reveal, realm leaderboard, hosted AI assistant, generators for B02/B06/B12.
+
+### Cut order if time runs short
+1. Census → 2. Training Grounds beyond B01/B05 → 3. Agent skill (keep CI gate) → 4. Custom policies (keep Strict/Standard) → 5. B03 generator.
+
+---
+
+## 5. Repo layout
+
+```
+bouncer/
+├── CLAUDE.md
+├── README.md
+├── cmd/bouncer/            # Go CLI entry: scan, prove, gate, census, attest
+├── internal/
+│   ├── parse/              # load .gno files with go/parser, build package model
+│   ├── rules/              # one file per rule: b01.go, b05.go, ...
+│   ├── score/              # scoring formula, grade, verdict
+│   ├── prove/              # exploit generators + runner (gno test / gnodev)
+│   │   └── gen/            # b01.go, b05.go templates
+│   ├── report/             # JSON + Markdown report, report hash
+│   ├── deps/               # import graph walk
+│   └── chain/              # qfile fetch, attest tx via gnokey
+├── corpus/                 # test corpus, one folder per rule
+│   └── b01/
+│       ├── vulnerable/     # .gno fixture + gnomod.toml
+│       ├── safe/
+│       ├── expected.json   # expected scanner output
+│       └── exploit_test.gno (where a generator exists)
+├── realms/                 # on-chain code (deploy these)
+│   ├── r/bouncer/v0/       # registry + Passport + Tavern UI + Check() + Badge()
+│   ├── p/bouncer/badge/v0/ # pure SVG badge builder
+│   └── r/bouncer/grounds/  # b01/, b05/ Training Grounds targets
+├── demo/vault/             # demo story: v1 (vulnerable) and v2 (fixed)
+├── .github/
+│   ├── workflows/ci.yml    # go test, gno test, corpus check, self-scan
+│   ├── workflows/bot.yml   # scheduled scanner bot
+│   └── actions/bouncer/    # reusable gate action
+└── skills/bouncer/SKILL.md # agent skill for Claude Code / Gemini / Codex + gnomcp
+```
+
+On-chain paths use Benny's address namespace: `gno.land/r/<address>/bouncer/v0` and `gno.land/p/<address>/bouncer/badge/v0`. Package names must match the last path element: lowercase letters, digits and underscores, at least 2 characters.
+
+---
+
+## 6. Rules
+
+Each rule cites the section of the Gno security guide (https://docs.gno.land/resources/gno-security-guide) it enforces. Rule output must be **deterministic**: same source plus same rule set gives the same report, byte for byte. Sort findings by file, line, then rule.
+
+| Rule | Catches | Guide | Severity | Generator |
+|---|---|---|---|---|
+| B01 | Exported func returns a pointer into package state (`*avl.Tree`, `*T`, `[]*T`, struct with exported `/p/` pointer) | §5.1, §5.1a | High | **Must** |
+| B05 | `IsUser()` used to guard an `OriginSend` payment (MsgRun bypass); correct is `cur.Previous().IsUserCall()` | §5.5 | Critical | **Must** |
+| B03 | Caller-supplied func/interface invoked under the realm's own authority | §3C, §5.3 | Critical | Should |
+| B09 | External `Teller` used without `IsCanonicalTeller` | §5.4 | High | Should |
+| B02 | Exported `/p/` pointer field reachable via a returned struct | §5.1b | High | Later |
+| B12 | `/p/` type with `Iterate`/`Apply` callbacks in exported state | §3B, §5.2 | High | Later |
+| B06 | Caller-passed `realm` value used without `IsCurrent()` | §9, §5.6 | High | Later |
+| B04 | `unsafe.PreviousRealm()` inside a crossing function | §5.8 | Medium | — |
+| B08 | A `realm` value stored in state (panics at finalize) | §5.7 | Medium | — |
+| B10 | Imports `gno.land/r/tests/vm/test20` | §4 | Critical | — |
+
+**Corpus rule:** no rule merges without `corpus/<rule>/vulnerable`, `corpus/<rule>/safe` and `expected.json`, and CI must check that the scanner matches `expected.json` exactly. The README shows a corpus results table generated by CI.
+
+Static analysis is syntax-level (no full type checker). Keep rules precise. When unsure, **don't flag**: a missed warning hurts less than noise. Each rule file has a doc comment explaining the guide section, the pattern and known limits.
+
+---
+
+## 7. Prover
+
+`bouncer prove` takes a finding from a rule with a generator, writes an attacker realm plus a Gno test, and runs it against the target source.
+
+Labels (use these exact words everywhere):
+
+- **PROVEN:** the attacker realm changed the victim's state without authority. Evidence = the victim's `Render()` output (or a public getter) before and after, plus the attacker source, saved in the report.
+- **NOT REPRODUCED:** the generated exploit didn't land. The finding stays visible as a warning. **Never** describe it as safe or refuted.
+- **STATIC WARNING:** the pattern matched, but there's no generator for this rule yet.
+
+**The only promise we make:** *"Every finding labelled PROVEN includes an exploit that reproduces the reported behaviour under the tested conditions."* Never claim "zero false positives" for the scanner overall, and never claim a high score means a realm is safe.
+
+Implementation notes:
+
+- First choice: run in `gno test` using the testing helpers (`testing.NewCodeRealm()` etc. — **verify names in the current stdlib**). Fallback: a local `gnodev` chain with real transactions via gnokey.
+- Cross-realm panics abort the whole transaction, and `recover()` in another realm can't catch them. So a proof is a clean pass/fail.
+- B05's proof is a MsgRun-style ephemeral caller that triggers the guarded function without the coins reaching the realm.
+
+---
+
+## 8. Scoring (public, deterministic)
+
+Start at 100 and deduct; the floor is 0.
+
+| Finding | Points off |
+|---|---|
+| PROVEN Critical | 40 |
+| PROVEN High | 25 |
+| Critical warning (static or not reproduced) | 15 |
+| High warning | 10 |
+| Medium warning | 5 |
+| Direct dependency at risk | 10 |
+| Indirect dependency at risk | 5 |
+| Unverified dependency | 2 each, max 10 |
+
+**Grades:** A ≥ 90, B ≥ 75, C ≥ 60, D ≥ 40, F < 40.
+
+**Verdicts:**
+- 🔴 **Not recommended for integration**: any PROVEN Critical or High
+- 🟠 **Review before integration**: any Critical or High warning
+- 🟢 **No known Critical or High issues**: otherwise
+
+Every Passport shows: *"A high score means Bouncer found no issues with its current rules. It is not a guarantee of safety."*
+
+---
+
+## 9. On-chain: `r/<address>/bouncer/v0`
+
+One realm holds all state and every write: registry, Passport, Tavern UI, `Check()`, `Badge()`. Keeping it in one realm on purpose means fewer cross-realm calls and less attack surface. **Bouncer must pass its own scan.**
+
+### Attestation fields
+package path · source hash · scanner version · rule-set hash · Gno toolchain version · score · grade · verdict · finding counts by label and severity · report hash · report IPFS link · attester address · block time.
+
+### API sketch (adjust to the current crossing rules; verify in source)
+
+```go
+// Writes: crossing functions. Check cur.IsCurrent(), take the caller from cur.Previous().
+func RequestScan(cur realm, pkgpath string)            // one open request per address
+func Attest(cur realm, pkgpath string, /* fields */)  // attester allowlist only
+func Dispute(cur realm, pkgpath string, reportHash string, note string)
+func Reply(cur realm, pkgpath string, note string, successor string) // author only
+func AddAttester(cur realm, addr address)             // admin only
+
+// Reads: pure, non-crossing, return values (never pointers into state), no callbacks.
+func Score(pkgpath string) (int, bool)
+func Check(pkgpath string, policy Policy) bool        // Strict, Standard, Custom
+func Badge(pkgpath string) string                     // Markdown image with a data: SVG
+func Render(path string) string
+```
+
+- **Admin** = the deployer, captured in `init(cur realm)` via `cur.Previous().Address()`.
+- **Author check:** for `gno.land/r/<address>/...` paths, the author is that address, because only it can deploy there. Only claim author verification for address namespaces.
+- **Storage:** `avl.Tree` keyed by package path; `seqid` for request IDs; a second tree per author. Use `avl` over `map` for anything that grows.
+- **Events:** `chain.Emit` on every state change (`ScanRequested`, `Attested`, `Disputed`, `Replied`). The bot reads these via the indexer.
+
+### Render routes (gnoweb is the whole UI)
+| Path | Page |
+|---|---|
+| `/` | Noticeboard: totals, recent Passports, scan-request form |
+| `:realm/<pkgpath>` | Passport: score, verdict, findings + fixes, history, dependency tree |
+| `:wanted/<rule>` | Wanted poster: the bug class, vulnerable code, fix, guide section, Training Ground link |
+| `:hunters` | Who broke which Training Ground |
+| `:census` | Mainnet aggregate numbers |
+
+Use `<gno-columns>` for layout and `<gno-form exec="...">` for writes. Images: only inline `data:` SVGs or allowlisted hosts. Sanitize anything user-supplied that goes into Markdown.
+
+---
+
+## 10. Gno security rules for OUR code (non-negotiable)
+
+These come from the security guide and Effective Gno. CI self-scan enforces most of them.
+
+- Public entry points are crossing functions: `func F(cur realm, ...)`. Call another realm's crossing function with `F(cross(cur), ...)`.
+- In crossing functions, check `cur.IsCurrent()`, then get the caller from `cur.Previous().Address()`. **Never** use `unsafe.PreviousRealm()` in crossing functions. **Never** trust a caller-passed address as identity.
+- **Never store `realm` values** in state. Store `Address()` or `PkgPath()` strings.
+- **Getters return copies or plain values**, never pointers into state (`*avl.Tree`, `*T`, structs with exported pointer fields).
+- **Never invoke caller-supplied functions or interfaces** while holding our authority.
+- Declare all logic-data types in our `/r/` realm, not in a shared `/p/`.
+- Payment guards use `cur.Previous().IsUserCall()` with `OriginSend`, never `IsUser()`.
+- `panic` to abort and roll back. Use returned errors only where the caller decides.
+- Keep sensitive state in lowercase package variables.
+- Never import `gno.land/r/tests/vm/test20`.
+
+---
+
+## 11. Scanner bot
+
+- `.github/workflows/bot.yml` runs on a schedule (GitHub's minimum is ~5 minutes) plus `workflow_dispatch` for the demo.
+- Flow: read open `ScanRequested` events → fetch source (`vm/qfile` via gnokey) → `bouncer scan` + `prove` → upload report to IPFS → call `Attest`.
+- Bot key: **testnet-only funds**, kept in GitHub Actions secrets, and never logged.
+- For recording the demo, the bot can run locally (`bouncer bot --once`).
+
+---
+
+## 12. Networks and tools
+
+| | |
+|---|---|
+| Testnet | Onyx, chain ID `onyx-1`, RPC `https://rpc.onyx.testnets.gno.land:443` (alias `https://rpc.latest.testnets.gno.land:443`), faucet https://faucet.gno.land |
+| gnoweb (testnet) | https://latest.testnets.gno.land |
+| Mainnet | `gnoland-1`, RPC `https://rpc.gno.land:443`. **No deployment until after prizes; ask Benny first.** |
+| Docs | https://docs.gno.land, with the Interrealm v2 spec, Security guide, Effective Gno and query APIs (`vm/qeval`, `vm/qfile`, `vm/qrender`, `vm/qpkg_json`, `vm/qobject_json`) |
+| gnomcp | https://mcp.gno.dev (MCP for AI agents: read, eval, deploy to testnet) |
+| Examples | `github.com/gnolang/gno/examples/gno.land/` (grc20, avl, seqid, mdform) |
+
+Daily commands (in WSL, from a package directory):
+```
+gno fmt -w . && gno lint . && gno test ./...
+go test ./...
+bouncer scan ./realms/r/bouncer/v0   # self-scan, must be grade A
+```
+
+---
+
+## 13. First tasks (in order)
+
+**Week 1 spike, go/no-go by Nov 27:** prove B01 inside a Gno test.
+1. Set up the toolchain in WSL; confirm `gno test` runs on a hello-world realm.
+2. Write `corpus/b01/vulnerable`: a small vault realm whose getter returns `*avl.Tree` (or `*Vault` with a mutating method).
+3. Write an attacker realm and test that mutates the vault's state through that pointer. Confirm with `Render()` before and after.
+4. Write `corpus/b01/safe` (the getter returns values) and confirm the same attack fails.
+5. **If step 3 can't work in `gno test`**, switch the prover to a local `gnodev` chain with gnokey transactions, and tell Benny.
+
+**Also verify in week 1** (record results in `docs/verification.md`):
+- [ ] `testing` helpers can simulate an attacker realm and a MsgRun payment bypass
+- [ ] `vm/qfile` returns a package's full source on testnet
+- [ ] gnoweb renders a `data:` SVG inside a Markdown image
+- [ ] `<gno-form exec>` works for `RequestScan`
+- [ ] `Check()` can be called cross-realm as designed under crossing rules
+- [ ] A scheduled GitHub Action run is fast enough
+- [ ] The name "Bouncer" isn't taken in awesome-gno or on DoraHacks
+
+### Timeline
+| Dates | Work |
+|---|---|
+| Nov 24–27 | Spike: B01 exploit in a test (**go/no-go Nov 27**) |
+| Nov 25–Dec 2 | Scanner rules + corpus |
+| Nov 28–Dec 5 | Prover: B01, B05, then B03 |
+| Dec 1–7 | Registry, scan requests, bot |
+| Dec 6–11 | Passport, score, badge, history |
+| Dec 10–13 | `Check()`, dependency trust, Training Grounds |
+| Dec 12–14 | CI gate, agent skill, census, self-scan |
+| Dec 14–16 | README + voiced demo |
+| **Dec 17** | **Submit on DoraHacks** |
+
+---
+
+## 14. Responsible disclosure
+
+- The mainnet census publishes **aggregate numbers only**.
+- Findings on any specific live mainnet realm go to its author privately. Never put them in the repo, the realm, the demo or social posts.
+- The demo uses only our own vault (`demo/vault`) and corpus fixtures.
+
+---
+
+## 15. Demo video (about 3 minutes)
+
+One story: a vault goes from bug to fix. **Voice-over throughout, smooth female voice. No silent stretches.**
+
+1. Tavern noticeboard
+2. Vault v1 with a leaking getter
+3. Scan request from a gnoweb form
+4. Bot runs; the attacker realm drains the vault; Passport shows 42 / D / red
+5. Finding with its fix
+6. v2 scanned: 96 / A / green; history shows B01 resolved
+7. A lending realm's `Check()` rejects v1 and accepts v2
+8. Badge on the vault page; Bouncer's own Passport, grade A
+9. Training Grounds and census numbers
+
+The full script with voice-over lines is in the spec doc.

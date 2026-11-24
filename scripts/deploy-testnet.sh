@@ -13,7 +13,7 @@ cd "$(dirname "$0")/.."
 # dir pkgpath max-deposit
 PKGS=(
   "realms/p/bouncer/badge/v0 gno.land/p/$ADDR/bouncer/badge/v0 2000000ugnot"
-  "realms/r/bouncer/v0 gno.land/r/$ADDR/bouncer/v0 20000000ugnot"
+  "realms/r/bouncer/v1 gno.land/r/$ADDR/bouncer/v1 20000000ugnot"
   "demo/vault/v1 gno.land/r/$ADDR/vault/v1 5000000ugnot"
   "demo/vault/v2 gno.land/r/$ADDR/vault/v2 5000000ugnot"
 )

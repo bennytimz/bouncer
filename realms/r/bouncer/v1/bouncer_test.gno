@@ -313,7 +313,7 @@ func TestRender(cur realm, t *testing.T) {
 	home := Render("")
 	uassert.True(t, strings.Contains(home, `<gno-form exec="RequestScan">`))
 	uassert.True(t, strings.Contains(home, Disclaimer))
-	uassert.True(t, strings.Contains(home, "/bouncer/v0:realm/"+v1))
+	uassert.True(t, strings.Contains(home, "/bouncer/v1:realm/"+v1))
 
 	page := Render("realm/" + v1)
 	uassert.True(t, strings.Contains(page, "## 60 / 100 · Grade C · 🔴 Not recommended for integration"))

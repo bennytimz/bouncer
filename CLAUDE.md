@@ -23,7 +23,7 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 - **Badge** (`realms/p/bouncer/badge/v0`): pure SVG builder; `Badge(pkgpath)` in the registry.
 - **Scanner bot** (`bouncer bot prepare|submit|once`, `.github/workflows/bot.yml`): tested end to end on gnodev.
 - **CI** (`.github/workflows/ci.yml`): Go checks, corpus, self-scan, prover integration tests, gno fmt/lint/test, with toolchain and mod caches.
-- **Registry realm** (`realms/r/bouncer/v0`): requests, attestations (realm computes score, grade and verdict), disputes, author replies, attesters, `Check()` with Strict/Standard/Custom, Noticeboard and Passport pages. Verified on gnodev with real gnokey transactions.
+- **Registry realm** (`realms/r/bouncer/v1`): requests, attestations (realm computes score, grade and verdict), disputes, author replies, attesters, `Check()` with Strict/Standard/Custom, Noticeboard and Passport pages. Verified on gnodev with real gnokey transactions.
 
 ### Decisions
 - B01 flags only pointers whose type has an exported mutator (readonly taint blocks direct writes).
@@ -157,7 +157,7 @@ bouncer/
 │       ├── unseen/         # extra vulnerable realm written after the generator
 │       └── expected.json   # expected scanner output for every fixture dir
 ├── realms/                 # on-chain code (deploy these)
-│   ├── r/bouncer/v0/       # registry + Passport + Tavern UI + Check() + Badge()
+│   ├── r/bouncer/v1/       # registry + Passport + Tavern UI + Check() + Badge()
 │   ├── p/bouncer/badge/v0/ # pure SVG badge builder
 │   └── r/bouncer/grounds/  # b01/, b05/ Training Grounds targets
 ├── demo/vault/             # demo story: v1 (vulnerable) and v2 (fixed)
@@ -168,7 +168,7 @@ bouncer/
 └── skills/bouncer/SKILL.md # agent skill for Claude Code / Gemini / Codex + gnomcp
 ```
 
-On-chain paths use Benny's address namespace: `gno.land/r/<address>/bouncer/v0` and `gno.land/p/<address>/bouncer/badge/v0`. Package names must match the last path element: lowercase letters, digits and underscores, at least 2 characters.
+On-chain paths use Benny's address namespace: `gno.land/r/<address>/bouncer/v1` and `gno.land/p/<address>/bouncer/badge/v0`. Package names must match the last path element: lowercase letters, digits and underscores, at least 2 characters.
 
 ---
 
@@ -244,7 +244,7 @@ Every Passport shows: *"A high score means Bouncer found no issues with its curr
 
 ---
 
-## 9. On-chain: `r/<address>/bouncer/v0`
+## 9. On-chain: `r/<address>/bouncer/v1`
 
 One realm holds all state and every write: registry, Passport, Tavern UI, `Check()`, `Badge()`. Keeping it in one realm on purpose means fewer cross-realm calls and less attack surface. **Bouncer must pass its own scan.**
 
@@ -273,7 +273,7 @@ func Render(path string) string
 
 - **Admin** = the deployer, captured in `init(cur realm)` via `cur.Previous().Address()` (verified on gnodev; under `gno test` that address is empty, so tests set `admin` directly).
 - **Other realms cannot build our types with literals** (`bouncer.Policy{...}` in another realm panics: "cannot allocate ... in realm"). Every exported type another realm passes in needs a constructor in our realm, such as `Custom(min).WithProvenOther()`.
-- **Module paths:** deployables live in Benny's namespace: `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v0` (registry) and `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1`, `/v2` (demo). Corpus fixtures keep local `gno.land/r/bouncer/corpus/...` paths; they are never deployed as-is.
+- **Module paths:** deployables live in Benny's namespace: `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v1` (registry; `v0` is an older test deploy, parked on onyx; the final registry deploy is Dec 12, at the next free `/vN`) and `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1`, `/v2` (demo). Corpus fixtures keep local `gno.land/r/bouncer/corpus/...` paths; they are never deployed as-is.
 - **Author check:** for `gno.land/r/<address>/...` paths, the author is that address, because only it can deploy there. Only claim author verification for address namespaces.
 - **Storage:** `avl.Tree` keyed by package path; `seqid` for request IDs; a second tree per author. Use `avl` over `map` for anything that grows.
 - **Events:** `chain.Emit` on every state change (`ScanRequested`, `Attested`, `Disputed`, `Replied`). The bot reads these via the indexer.
@@ -333,7 +333,7 @@ Daily commands (in WSL, from a package directory):
 ```
 gno fmt -w . && gno lint . && gno test ./...
 go test ./...
-bouncer scan ./realms/r/bouncer/v0   # self-scan, must be grade A
+bouncer scan ./realms/r/bouncer/v1   # self-scan, must be grade A
 ```
 
 ---

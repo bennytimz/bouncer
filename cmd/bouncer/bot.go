@@ -16,7 +16,7 @@ import (
 const (
 	defaultRPC      = "https://rpc.onyx.testnets.gno.land:443"
 	defaultChainID  = "onyx-1"
-	defaultRegistry = "gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v0"
+	defaultRegistry = "gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v1"
 	passwordEnv     = "BOUNCER_KEY_PASSWORD"
 )
 

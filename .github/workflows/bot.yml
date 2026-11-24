@@ -31,7 +31,7 @@ env:
   TOOLCHAIN: v1.8.0-rc.1
   RPC: https://rpc.onyx.testnets.gno.land:443
   CHAIN_ID: onyx-1
-  REGISTRY: gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v0
+  REGISTRY: gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v1
 
 jobs:
   bot:

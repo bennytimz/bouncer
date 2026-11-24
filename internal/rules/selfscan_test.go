@@ -10,7 +10,7 @@ import (
 // Bouncer must pass its own scan (CLAUDE.md §4, §9): every on-chain package
 // in realms/ scans clean with the full rule set.
 func TestSelfScan(t *testing.T) {
-	for _, dir := range []string{"../../realms/r/bouncer/v0"} {
+	for _, dir := range []string{"../../realms/r/bouncer/v1"} {
 		pkg, err := parse.LoadDir(dir)
 		if err != nil {
 			t.Fatal(err)

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Deploys the registry and the demo vaults to the Onyx testnet (onyx-1).
+# gnokey asks for the key password once per package. Testnet only.
+set -euo pipefail
+
+KEY=${KEY:-bouncer}
+ADDR=${ADDR:-g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj}
+REMOTE=${REMOTE:-https://rpc.onyx.testnets.gno.land:443}
+CHAIN=onyx-1
+cd "$(dirname "$0")/.."
+
+# dir pkgpath max-deposit
+PKGS=(
+  "realms/r/bouncer/v0 gno.land/r/$ADDR/bouncer/v0 20000000ugnot"
+  "demo/vault/v1 gno.land/r/$ADDR/vault/v1 5000000ugnot"
+  "demo/vault/v2 gno.land/r/$ADDR/vault/v2 5000000ugnot"
+)
+
+for p in "${PKGS[@]}"; do
+  read -r dir path deposit <<<"$p"
+  if gnokey query vm/qpkgmeta_json -data "$path" -remote "$REMOTE" 2>/dev/null | grep -q '"status":"live"'; then
+    echo "== $path is already live, skipping"
+    continue
+  fi
+  echo "== deploying $path"
+  gnokey maketx addpkg \
+    -pkgdir "$dir" -pkgpath "$path" \
+    -gas-fee 1000000ugnot -gas-wanted 300000000 -max-deposit "$deposit" \
+    -broadcast -chainid "$CHAIN" -remote "$REMOTE" "$KEY"
+done
+
+echo "== status (packages go live a few seconds after addpkg)"
+sleep 10
+for p in "${PKGS[@]}"; do
+  read -r _ path _ <<<"$p"
+  echo "$path: $(gnokey query vm/qpkgmeta_json -data "$path" -remote "$REMOTE" 2>&1 | grep -o '"status":"[a-z]*"' || echo unknown)"
+done

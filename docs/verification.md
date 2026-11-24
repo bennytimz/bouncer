@@ -52,17 +52,55 @@ Evidence is the victim's `Render()` before and after, pinned by the `// Output:`
 3. **The testing helpers exist but have moved.** They live in `gnovm/tests/stdlibs/testing/context_testing.gno`
    (a test-only stdlib): `SetRealm`, `NewUserRealm`, `NewCodeRealm`, `SetOriginCaller`,
    `SetOriginSend`, `IssueCoins`, plus a new `MakeRealm(addr, pkgPath, prev)` and
-   `OriginRealm()` for building explicit `cur` chains. These are needed for B05 (MsgRun bypass); still to verify.
+   `OriginRealm()` for building explicit `cur` chains. B05 uses `SetRealm` (see below). `MakeRealm` values fail `IsCurrent()`.
 4. **Dependency resolution.** With an empty `gnowork.toml` at the repo root, local packages
    resolve from the workspace. `/p/` dependencies not in the workspace (for example `gno.land/p/nt/avl/v0`)
    are **downloaded from mainnet** (`rpc.gno.land`) into `$GNOHOME/pkg/mod`. The `.gno` source
    matched the local checkout. CI needs network access or a cache of `$GNOHOME/pkg/mod`.
-5. `func init()` with no `cur` parameter works in a realm. `init(cur realm)` for capturing the
-   admin is not verified yet.
+5. Both `func init()` and `func init(cur realm)` work in a realm. The B05 fixtures capture `cur.Address()` in `init(cur realm)`.
+
+## B05 spike: go (2026-11-24)
+
+**Result: the MsgRun payment bypass can be proven inside `gno test`. No gnodev fallback is needed.**
+
+Run with `gno test -v ./corpus/b05/...`.
+
+| Test | Target | Result |
+|---|---|---|
+| `TestB05MsgRunBypass` | vulnerable | A MsgRun-shaped caller with `OriginSend = 1000ugnot` gets 1000 credited without paying, then withdraws 500 of Alice's coins. The vault goes from 500ugnot to 0, the attacker's wallet from 0 to 500, and the ledger still owes Alice 500. |
+| `TestB05MsgRunBypassRejected` | safe | The same caller aborts with `must be called by a user`. Render and the vault's balance are unchanged. |
+| `TestB05DirectUserDepositAllowed` | safe | A `maketx call`-shaped EOA deposit still works (control). |
+
+### How MsgRun is simulated
+
+```go
+runRealm := runtime.NewRealm(attacker, "gno.land/e/"+attacker.String()+"/run")
+testing.SetRealm(runRealm)                     // next crossing call sees this as cur.Previous()
+testing.SetOriginSend(chain.Coins{...1000...}) // envelope only; nothing is credited to the vault
+Deposit(cross(cur))
+```
+
+This matches the chain:
+- `keeper.go` sets a MsgRun package path to `<domain>/e/<caller>/run`.
+- `DerivePkgCryptoAddr` gives that path the **caller's own address**.
+- `maketx_run_send.txtar` states that "-send does not affect balance since the ephemeral realm shares the same address as the user".
+
+The two guards disagreeing proves the vault saw a non-empty `/e/.../run` caller: the vulnerable `IsUser()` passes and the safe `IsUserCall()` fails. A plain EOA or a code realm would make them agree.
+
+### Routes that did not work (recorded so we don't retry them)
+
+1. **Filetest with `// PKGPATH: gno.land/e/<addr>/run`.** `gno.IsRealmPath` is false for `/e/` paths, so the runner treats the file as a pure package and calls `main()` without `cur`, and the attacker cannot `cross` into the vault (`missing realm argument`). The package name must also be `run` (the last path element), not `main` as on chain.
+2. **`testing.MakeRealm`.** A synthetic realm value does not satisfy `IsCurrent()` (noted in `examples/gno.land/r/sys/params/delegate_test.gno:108`), so a correctly written victim rejects it before the guard under test runs.
+
+### Consequences for the prover
+
+- B01 exploits are **filetests** (attacker realm via `PKGPATH`). B05 exploits are **`_test.gno` files in a copy of the target package** (caller via `testing.SetRealm`). The generator has to support both shapes.
+- B05 evidence uses the banker as well as Render: the vault's and the attacker's ugnot before and after.
+- Tests pull `gno.land/p/nt/uassert/v0` (plus `ufmt`, `onbloc/diff`) from mainnet. This adds to the CI cache.
 
 ## Week-1 checklist
 
-- [ ] `testing` helpers can simulate an attacker realm (**done for B01, via filetest PKGPATH**) and a MsgRun payment bypass (B05: to do)
+- [x] `testing` helpers can simulate an attacker realm (B01: filetest `PKGPATH`) and a MsgRun payment bypass (B05: `SetRealm` + `runtime.NewRealm` + `SetOriginSend`)
 - [ ] `vm/qfile` returns a package's full source on testnet
 - [ ] gnoweb renders a `data:` SVG inside a Markdown image
 - [ ] `<gno-form exec>` works for `RequestScan`

@@ -16,6 +16,7 @@ import (
 
 	"github.com/bennytimz/bouncer/internal/chain"
 	"github.com/bennytimz/bouncer/internal/parse"
+	"github.com/bennytimz/bouncer/internal/prove"
 	"github.com/bennytimz/bouncer/internal/report"
 	"github.com/bennytimz/bouncer/internal/rules"
 )
@@ -225,7 +226,7 @@ func TestPrepareUnchangedAndMissing(t *testing.T) {
 	}
 	srv0.Close()
 	pkg := mustLoad(t, dir)
-	latest := report.SourceHash(pkg) + " " + rules.RulesetHash()
+	latest := report.SourceHash(pkg) + " " + rules.RulesetHash() + " " + prove.ToolVersion()
 
 	srv := fakeNode(t, pkgpath, "../../demo/vault/v2", "5 "+pkgpath+"\n6 gno.land/r/demo/missing\n", latest)
 	defer srv.Close()
@@ -274,4 +275,26 @@ func mustLoad(t *testing.T, dir string) *parse.Package {
 		t.Fatal(err)
 	}
 	return pkg
+}
+
+func TestUnchangedNeedsEveryField(t *testing.T) {
+	src, rs, tv := "aa", "bb", "0.1.0+prove.0123456789"
+	cases := []struct {
+		latest string
+		want   bool
+	}{
+		{"aa bb 0.1.0+prove.0123456789", true},
+		{"", false},
+		{"aa bb", false}, // an older registry: the prover cannot be confirmed
+		{"aa bb 0.1.0", false},
+		{"aa bb 0.1.0+prove.9999999999", false},
+		{"aa cc 0.1.0+prove.0123456789", false},
+		{"zz bb 0.1.0+prove.0123456789", false},
+		{"aa bb 0.1.0+prove.0123456789 extra", false},
+	}
+	for _, c := range cases {
+		if got := Unchanged(c.latest, src, rs, tv); got != c.want {
+			t.Errorf("Unchanged(%q) = %v, want %v", c.latest, got, c.want)
+		}
+	}
 }

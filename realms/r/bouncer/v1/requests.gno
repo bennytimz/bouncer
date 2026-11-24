@@ -140,12 +140,13 @@ func OpenRequestsText(limit int) string {
 	return b.String()
 }
 
-// LatestHashes returns "<source hash> <rule-set hash>" of pkgpath's latest
-// attestation, or "" if there is none, so the bot can skip unchanged code.
+// LatestHashes returns "<source hash> <rule-set hash> <scanner version>" of
+// pkgpath's latest attestation, or "" if there is none, so the bot can skip
+// code it already scanned with the same rules and prover.
 func LatestHashes(pkgpath string) string {
 	a, ok := Latest(pkgpath)
 	if !ok {
 		return ""
 	}
-	return a.SourceHash + " " + a.RulesetHash
+	return a.SourceHash + " " + a.RulesetHash + " " + a.ScannerVersion
 }

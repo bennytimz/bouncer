@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -250,5 +251,15 @@ func TestStaticWarningWithoutGenerator(t *testing.T) {
 	}
 	if p := onlyProof(t, rep); p.Label != report.StaticWarning || p.Attempts != 0 {
 		t.Errorf("got %+v", p)
+	}
+}
+
+func TestToolVersionIsARegistryToken(t *testing.T) {
+	v := ToolVersion()
+	if !regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+\+prove\.[0-9a-f]{10}$`).MatchString(v) || len(v) > 64 {
+		t.Fatalf("ToolVersion %q is not a registry version token", v)
+	}
+	if Fingerprint() != Fingerprint() {
+		t.Fatal("fingerprint not deterministic")
 	}
 }

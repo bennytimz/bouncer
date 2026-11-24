@@ -181,8 +181,9 @@ func prepareOne(ctx context.Context, cfg PrepareConfig, rq Request) Plan {
 	if err != nil {
 		return closeWith("Could not read the latest attestation: " + err.Error())
 	}
-	if latest == sourceHash+" "+rulesetHash {
-		return closeWith("Unchanged since its latest attestation: same source, same rules.")
+	toolVersion := prove.ToolVersion()
+	if Unchanged(latest, sourceHash, rulesetHash, toolVersion) {
+		return closeWith("Unchanged since its latest attestation: same source, rules and prover.")
 	}
 	proved, err := prove.Prove(ctx, pkg, findings, cfg.Prove)
 	if err != nil {
@@ -191,7 +192,7 @@ func prepareOne(ctx context.Context, cfg PrepareConfig, rq Request) Plan {
 	full := report.FullReport{
 		Package:        rq.PkgPath,
 		SourceHash:     sourceHash,
-		ScannerVersion: rules.ScannerVersion,
+		ScannerVersion: toolVersion,
 		RulesetHash:    rulesetHash,
 		Toolchain:      cfg.Toolchain,
 		Files:          pkg.FileNames(),
@@ -220,7 +221,7 @@ func prepareOne(ctx context.Context, cfg PrepareConfig, rq Request) Plan {
 		Action:    "attest",
 		Attest: &AttestArgs{
 			SourceHash:     sourceHash,
-			ScannerVersion: rules.ScannerVersion,
+			ScannerVersion: toolVersion,
 			RulesetHash:    rulesetHash,
 			Toolchain:      cfg.Toolchain,
 			ReportHash:     hash,
@@ -231,6 +232,15 @@ func prepareOne(ctx context.Context, cfg PrepareConfig, rq Request) Plan {
 		Details:    Details(fs),
 		ReportFile: reportFile,
 	}
+}
+
+// Unchanged reports whether the registry's LatestHashes reply ("<source
+// hash> <rule-set hash> <scanner version>") matches this scan exactly. A
+// reply without the scanner version (an older registry) cannot show the
+// prover is the same, so it never counts as unchanged.
+func Unchanged(latest, sourceHash, rulesetHash, toolVersion string) bool {
+	f := strings.Fields(latest)
+	return len(f) == 3 && f[0] == sourceHash && f[1] == rulesetHash && f[2] == toolVersion
 }
 
 // FindingsArg encodes findings as Attest's "RULE,severity,LABEL,file,line,func" list.

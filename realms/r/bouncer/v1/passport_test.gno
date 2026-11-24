@@ -219,6 +219,6 @@ func TestBotReads(cur realm, t *testing.T) {
 
 	uassert.Equal(t, "", LatestHashes("gno.land/r/demo/a"))
 	attest(cur, "gno.land/r/demo/a", hash("c"), "B01,high,PROVEN,My-Vault.gno,3", 0)
-	uassert.Equal(t, hash("a")+" "+hash("b"), LatestHashes("gno.land/r/demo/a"))
+	uassert.Equal(t, hash("a")+" "+hash("b")+" 0.1.0", LatestHashes("gno.land/r/demo/a"))
 	uassert.Equal(t, "2 gno.land/r/demo/b\n", OpenRequestsText(10)) // attest closed request 1
 }

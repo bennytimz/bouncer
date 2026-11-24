@@ -59,7 +59,6 @@ Final registry deploy: **Dec 12**, at the next free `/vN`.
 - Prover setup candidates are chosen by structure, never by name; setup never replaces the no-setup attempt.
 
 ### Known gaps
-- Demo mismatch: `vault/v1` scores **75 / B** (one PROVEN High), but the demo script (§15) says 42 / D. Change either the script or the vault.
 - B01 setup evidence shows an empty-address `|  | 0 |` row: under `gno test` the vault's `init` records an empty deployer. Cosmetic, but it shows in the demo.
 - Dependency trust not computed: the bot attests 0/0/0 dependency counts.
 - Week-1 checks still open: scheduled Action speed, name availability.
@@ -407,9 +406,9 @@ One story: a vault goes from bug to fix. **Voice-over throughout, smooth female 
 1. Tavern noticeboard
 2. Vault v1 with a leaking getter
 3. Scan request from a gnoweb form
-4. Bot runs; the attacker realm drains the vault; Passport shows 42 / D / red
+4. Bot runs; the attacker realm proves the leak; Passport shows **75 / B / red** ("the grade looks fine, but the bug is proven")
 5. Finding with its fix
-6. v2 scanned: 96 / A / green; history shows B01 resolved
+6. v2 scanned: clean (no findings, grade A, green); history shows B01 resolved
 7. A lending realm's `Check()` rejects v1 and accepts v2
 8. Badge on the vault page; Bouncer's own Passport, grade A
 9. Training Grounds and census numbers

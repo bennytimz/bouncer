@@ -164,7 +164,9 @@ Labels (use these exact words everywhere):
 
 Implementation notes:
 
-- First choice: run in `gno test` using the testing helpers (`testing.NewCodeRealm()` etc. — **verify names in the current stdlib**). Fallback: a local `gnodev` chain with real transactions via gnokey.
+- First choice: run in `gno test`. **Verified for B01 (see `docs/verification.md`):** the attacker realm is a filetest with `// PKGPATH: gno.land/r/bouncer/attacker` and `func main(cur realm)`, importing the victim, with before/after `Render()` pinned in `// Output:`. The testing helpers (`testing.SetRealm`, `NewCodeRealm`, `NewUserRealm`, `SetOriginSend`, `MakeRealm`, ...) live in `gnovm/tests/stdlibs/testing/`. Fallback: a local `gnodev` chain with real transactions via gnokey.
+- `// TypeCheckError:` does **not** work in package filetests (gnovm-internal only). A generated exploit that doesn't compile is **NOT REPRODUCED**. Run each exploit in its own temporary package so one compile error can't fail the others.
+- B01 note: readonly taint blocks *direct* writes through a leaked pointer. The exploit is a call to a *mutating method* on it. Only flag pointer returns whose type has a mutator.
 - Cross-realm panics abort the whole transaction, and `recover()` in another realm can't catch them. So a proof is a clean pass/fail.
 - B05's proof is a MsgRun-style ephemeral caller that triggers the guarded function without the coins reaching the realm.
 

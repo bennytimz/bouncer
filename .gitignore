@@ -32,3 +32,16 @@ go.work.sum
 # Editor/IDE
 # .idea/
 # .vscode/
+
+# Secrets: never commit keys or mnemonics
+.env.*
+*.mnemonic
+*.key
+*.pem
+*.priv
+gnokey/
+.gnokey/
+keys/
+
+# Local scan output
+/out/

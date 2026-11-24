@@ -20,7 +20,10 @@ type FullReport struct {
 	Toolchain      string          `json:"toolchain"`
 	Files          []string        `json:"files"`
 	Findings       []ProvedFinding `json:"findings"`
-	Disclaimer     string          `json:"disclaimer"`
+	// TestEnvironment explains artifacts of the test harness in the
+	// before and after output (TestEnvNote).
+	TestEnvironment string `json:"test_environment,omitempty"`
+	Disclaimer      string `json:"disclaimer"`
 }
 
 // Disclaimer is the same sentence every Passport shows.

@@ -57,9 +57,10 @@ Final registry deploy: **Dec 12**, at the next free `/vN`.
 - Versions are grouped by `/vN`; badge color follows the verdict, not the grade.
 - Reports on the GitHub `reports` branch, not IPFS; links resolve once the repo is public.
 - Prover setup candidates are chosen by structure, never by name; setup never replaces the no-setup attempt.
+- Proofs stay on stock `gno test`, which runs every package `init` with an empty caller (`gnovm/pkg/test/imports.go:213`), so a deployer recorded in `init` shows as an empty address. The Passport shows evidence as a diff (changed lines + their table header, `...` for left-out lines); the report keeps the raw output plus `test_environment` explaining this. No gnovm patch; gnodev setup proofs only after Dec 12, if there is time.
+- Attestations record scanner version `0.1.0+prove.<fingerprint>`. The bot closes a request as Unchanged only when source hash, rule-set hash and that version all match (`LatestHashes` gives all three from the next registry deploy; `bouncer/v1` gives two, so it always re-attests).
 
 ### Known gaps
-- B01 setup evidence shows an empty-address `|  | 0 |` row: under `gno test` the vault's `init` records an empty deployer. Cosmetic, but it shows in the demo.
 - Dependency trust not computed: the bot attests 0/0/0 dependency counts.
 - Week-1 checks still open: scheduled Action speed, name availability.
 - The repo is private, so report links and Actions minutes are limited until it goes public.

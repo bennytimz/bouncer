@@ -199,6 +199,9 @@ func prepareOne(ctx context.Context, cfg PrepareConfig, rq Request) Plan {
 		Findings:       proved.Findings,
 		Disclaimer:     report.Disclaimer,
 	}
+	if len(proved.Findings) > 0 {
+		full.TestEnvironment = report.TestEnvNote
+	}
 	body, err := full.JSON()
 	if err != nil {
 		return closeWith("internal error: " + err.Error())
@@ -276,7 +279,9 @@ func Details(fs []report.ProvedFinding) []Detail {
 		if len(d.Exploit) > maxExploitLen {
 			d.Exploit = clipText(d.Exploit, maxExploitLen-60) + "\n// ... cut here; the full source is in the report"
 		}
-		d.Before, d.After = report.FitEvidence(f.Proof.Before, f.Proof.After, maxEvidenceLen)
+		// The Passport shows only what changed; the report keeps the full output.
+		db, da := report.EvidenceDiff(f.Proof.Before, f.Proof.After)
+		d.Before, d.After = report.FitEvidence(db, da, maxEvidenceLen)
 		size := len(d.Attack) + len(d.Exploit) + len(d.Before) + len(d.After)
 		if total+size > maxDetailBytes {
 			d.Attack, d.Exploit, d.Before, d.After = "", "", "", ""

@@ -194,8 +194,14 @@ func TestPrepareAndSubmitDemoVault(t *testing.T) {
 	const attackerRow = "| g1ptmm7ga9ktv2d0evw6qu20ysp8daw7nd5wvxgl | 1000000 |"
 	if !strings.Contains(d.Snippet, "func Ledger() *avl.Tree") || !strings.Contains(d.Exploit, "victim.Ledger()") ||
 		!strings.HasPrefix(d.Attack, "an honest user called Deposit(), paying 1000000ugnot; then ") ||
-		!strings.Contains(d.Before, "Holds 1000000 ugnot.") || strings.Contains(d.Before, attackerRow) || !strings.Contains(d.After, attackerRow) {
+		d.Before != "...\n| Depositor | Balance (ugnot) |\n| --- | --- |\n...\n"+report.Absent ||
+		!strings.HasSuffix(d.After, "\n...\n"+attackerRow) || strings.Contains(d.Before+d.After, "|  | 0 |") {
 		t.Fatalf("detail %+v", d)
+	}
+	// The report keeps the raw output (empty deployer row included) and says why.
+	if !strings.Contains(string(body), `"test_environment": "`+report.TestEnvNote) ||
+		!strings.Contains(string(body), `Holds 1000000 ugnot.`) || !strings.Contains(string(body), `|  | 0 |`) {
+		t.Fatal("full report lost the raw evidence or the test-environment note")
 	}
 
 	bin, calls := fakeGnokey(t)

@@ -45,3 +45,6 @@ keys/
 
 # Local scan output
 /out/
+
+# Built CLI
+/bouncer

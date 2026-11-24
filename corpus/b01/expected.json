@@ -1,0 +1,39 @@
+{
+  "safe": {
+    "package": "gno.land/r/bouncer/corpus/b01/safe",
+    "files": [
+      "vault.gno"
+    ],
+    "findings": []
+  },
+  "vulnerable": {
+    "package": "gno.land/r/bouncer/corpus/b01/vulnerable",
+    "files": [
+      "vault.gno"
+    ],
+    "findings": [
+      {
+        "rule": "B01",
+        "severity": "high",
+        "file": "vault.gno",
+        "line": 64,
+        "column": 9,
+        "func": "Balances",
+        "message": "Balances returns *avl.Tree pointing into package state \"balances\". avl.Tree has exported mutators (Remove, Set): any realm can call them on the returned pointer and the write commits under this realm's authority.",
+        "fix": "Return a copy or plain values (for example a []Entry of values, or a single field), never a pointer into package state. Keep mutating methods unexported and reach them only through crossing functions that check the caller.",
+        "guide": "§5.1, §5.1a"
+      },
+      {
+        "rule": "B01",
+        "severity": "high",
+        "file": "vault.gno",
+        "line": 69,
+        "column": 9,
+        "func": "GetVault",
+        "message": "GetVault returns *Vault pointing into package state \"vault\". Vault has exported mutators (TransferOwnership): any realm can call them on the returned pointer and the write commits under this realm's authority.",
+        "fix": "Return a copy or plain values (for example a []Entry of values, or a single field), never a pointer into package state. Keep mutating methods unexported and reach them only through crossing functions that check the caller.",
+        "guide": "§5.1, §5.1a"
+      }
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "safe": {
+    "package": "gno.land/r/bouncer/corpus/b05/safe",
+    "files": [
+      "vault.gno"
+    ],
+    "findings": []
+  },
+  "vulnerable": {
+    "package": "gno.land/r/bouncer/corpus/b05/vulnerable",
+    "files": [
+      "vault.gno"
+    ],
+    "findings": [
+      {
+        "rule": "B05",
+        "severity": "critical",
+        "file": "vault.gno",
+        "line": 35,
+        "column": 21,
+        "func": "Deposit",
+        "message": "Deposit guards an OriginSend() payment with IsUser(). IsUser() also accepts a maketx-run realm, which keeps the sent coins while OriginSend() still reports them, so the payment is credited without reaching this realm.",
+        "fix": "Use cur.Previous().IsUserCall() as the guard, paired with the OriginSend() amount check.",
+        "guide": "§5.5"
+      }
+    ]
+  }
+}

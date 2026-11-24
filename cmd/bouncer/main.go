@@ -1,0 +1,81 @@
+// Command bouncer scans Gno packages for security issues.
+//
+//	bouncer scan [-format json|text] <dir>
+package main
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+
+	"github.com/bennytimz/bouncer/internal/parse"
+	"github.com/bennytimz/bouncer/internal/report"
+	"github.com/bennytimz/bouncer/internal/rules"
+)
+
+const usage = `usage: bouncer <command> [flags]
+
+commands:
+  scan [-format json|text] <dir>   scan the Gno package in dir
+`
+
+func main() {
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 {
+		fmt.Fprint(stderr, usage)
+		return 2
+	}
+	switch args[0] {
+	case "scan":
+		return scan(args[1:], stdout, stderr)
+	case "-h", "-help", "--help", "help":
+		fmt.Fprint(stdout, usage)
+		return 0
+	}
+	fmt.Fprintf(stderr, "bouncer: unknown command %q\n\n%s", args[0], usage)
+	return 2
+}
+
+func scan(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	format := fs.String("format", "json", "output format: json or text")
+	if err := fs.Parse(args); err != nil {
+		return 2
+	}
+	if fs.NArg() != 1 {
+		fmt.Fprint(stderr, usage)
+		return 2
+	}
+	pkg, err := parse.LoadDir(fs.Arg(0))
+	if err != nil {
+		fmt.Fprintf(stderr, "bouncer: %v\n", err)
+		return 1
+	}
+	rep := report.Scan(pkg, rules.All())
+	switch *format {
+	case "json":
+		b, err := rep.JSON()
+		if err != nil {
+			fmt.Fprintf(stderr, "bouncer: %v\n", err)
+			return 1
+		}
+		stdout.Write(b)
+	case "text":
+		fmt.Fprintf(stdout, "%s (%d files)\n", rep.Package, len(rep.Files))
+		if len(rep.Findings) == 0 {
+			fmt.Fprintln(stdout, "no findings")
+		}
+		for _, f := range rep.Findings {
+			fmt.Fprintf(stdout, "%s:%d:%d: %s [%s] %s\n  fix: %s\n", f.File, f.Line, f.Column, f.Rule, f.Severity, f.Message, f.Fix)
+		}
+	default:
+		fmt.Fprintf(stderr, "bouncer: unknown format %q\n", *format)
+		return 2
+	}
+	return 0
+}

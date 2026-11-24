@@ -94,19 +94,13 @@ func renderPassport(pkgpath string) string {
 	if len(a.Findings) == 0 {
 		b.WriteString("No findings with the current rules.\n\n")
 	} else {
-		b.WriteString("| Rule | Severity | Label | Location |\n| --- | --- | --- | --- |\n")
-		for _, f := range a.Findings {
-			b.WriteString("| " + f.Rule + " | " + f.Severity + " | **" + f.Label + "** | " + sanitize.InlineCode(f.File+":"+strconv.Itoa(f.Line)) + " |\n")
+		b.WriteString("| # | Rule | Severity | Label | Location |\n| --- | --- | --- | --- | --- |\n")
+		for i, f := range a.Findings {
+			b.WriteString("| " + strconv.Itoa(i+1) + " | " + f.Rule + " | " + f.Severity + " | **" + f.Label + "** | " + sanitize.InlineCode(location(f)) + " |\n")
 		}
 		b.WriteString("\n")
-		seen := map[string]bool{}
-		for _, f := range a.Findings {
-			if seen[f.Rule] {
-				continue
-			}
-			seen[f.Rule] = true
-			title, guide, fix := ruleGuidance(f.Rule)
-			b.WriteString("### " + f.Rule + ": " + title + "\n\nGuide " + guide + ". **Fix:** " + fix + "\n\n")
+		for i, f := range a.Findings {
+			renderFinding(&b, i+1, f)
 		}
 	}
 
@@ -147,16 +141,104 @@ func renderPassport(pkgpath string) string {
 		b.WriteString("\n")
 	}
 
-	b.WriteString("## History\n\n| Date | Score | Grade | Findings | Change |\n| --- | --- | --- | --- | --- |\n")
-	for i := len(rec.history) - 1; i >= 0; i-- {
-		h := rec.history[i]
-		change := "first scan"
-		if i > 0 {
-			change = diffRules(rec.history[i-1].Findings, h.Findings)
+	renderVersions(&b, pkgpath)
+
+	if len(rec.history) > 1 {
+		b.WriteString("## Scans of this version\n\n| Date | Score | Grade | Findings | Change |\n| --- | --- | --- | --- | --- |\n")
+		for i := len(rec.history) - 1; i >= 0; i-- {
+			h := rec.history[i]
+			change := "first scan"
+			if i > 0 {
+				change = diffFindings(rec.history[i-1].Findings, h.Findings)
+			}
+			b.WriteString("| " + date(h.Time) + " | " + strconv.Itoa(h.Score) + " | " + h.Grade + " | " + strconv.Itoa(len(h.Findings)) + " | " + change + " |\n")
 		}
-		b.WriteString("| " + date(h.Time) + " | " + strconv.Itoa(h.Score) + " | " + h.Grade + " | " + strconv.Itoa(len(h.Findings)) + " | " + change + " |\n")
 	}
 	return b.String()
+}
+
+// location is "file:line in Func".
+func location(f Finding) string {
+	loc := f.File + ":" + strconv.Itoa(f.Line)
+	if f.Func != "" {
+		loc += " in " + f.Func + "()"
+	}
+	return loc
+}
+
+// renderFinding writes one finding: what it means, why it is dangerous, the
+// vulnerable code, the fix and why it works, and the exploit if PROVEN.
+func renderFinding(b *strings.Builder, n int, f Finding) {
+	g, known := RuleGuidance(f.Rule)
+	title := g.Title
+	if !known {
+		title = "see the full report"
+	}
+	b.WriteString("### " + strconv.Itoa(n) + ". " + f.Rule + ": " + title + "\n\n")
+	b.WriteString("**" + f.Label + "** · " + f.Severity + " · " + sanitize.InlineCode(location(f)))
+	if g.Guide != "" {
+		b.WriteString(" · security guide " + g.Guide)
+	}
+	b.WriteString("\n\n")
+	if known {
+		b.WriteString("**What it means.** " + g.Meaning + "\n\n")
+		b.WriteString("**Why it is dangerous.** " + g.Danger + "\n\n")
+	}
+	if f.Snippet != "" {
+		b.WriteString("**Vulnerable code** (" + sanitize.InlineCode(f.File) + "):\n\n" + sanitize.LanguageCodeBlock("go", f.Snippet) + "\n\n")
+	}
+	if known {
+		b.WriteString("**Fix.** " + g.Fix + "\n\n")
+		if g.Example != "" {
+			b.WriteString(sanitize.LanguageCodeBlock("go", g.Example) + "\n\n")
+		}
+		b.WriteString("**Why it works.** " + g.Why + "\n\n")
+	}
+	switch f.Label {
+	case LabelProven:
+		b.WriteString("**Proof.** Bouncer wrote an attacker realm and ran it against this exact source")
+		if f.Attack != "" {
+			b.WriteString(": " + sanitize.InlineText(f.Attack))
+		}
+		b.WriteString(".\n\n")
+		if f.Exploit != "" {
+			b.WriteString("Attacker realm:\n\n" + sanitize.LanguageCodeBlock("go", f.Exploit) + "\n\n")
+		}
+		if f.Before != "" || f.After != "" {
+			b.WriteString("<gno-columns>\n\n**Before the attack**\n\n" + sanitize.CodeBlock(f.Before) +
+				"\n\n<gno-columns-sep />\n\n**After the attack**\n\n" + sanitize.CodeBlock(f.After) + "\n\n</gno-columns>\n\n")
+		}
+	case LabelNotReproduced:
+		b.WriteString("**Not reproduced.** Bouncer's generated exploit did not land. This stays a warning: it is not evidence that the code is safe.\n\n")
+	default:
+		b.WriteString("**Static warning.** The pattern matched, and Bouncer has no exploit generator for this rule yet.\n\n")
+	}
+}
+
+// renderVersions lists every attested version of the package, newest first,
+// with what changed from the version before it.
+func renderVersions(b *strings.Builder, pkgpath string) {
+	vs := Versions(pkgpath)
+	if len(vs) < 2 {
+		return
+	}
+	b.WriteString("## Versions\n\nPackages on Gno cannot be overwritten, so each fix ships at a new path. Latest scan of each version:\n\n")
+	b.WriteString("| Version | Score | Grade | Verdict | Change from the version before |\n| --- | --- | --- | --- | --- |\n")
+	for i := len(vs) - 1; i >= 0; i-- {
+		cur := getRecord(vs[i]).history
+		a := cur[len(cur)-1]
+		change := "first version scanned"
+		if i > 0 {
+			prev := getRecord(vs[i-1]).history
+			change = diffFindings(prev[len(prev)-1].Findings, a.Findings)
+		}
+		name := passportLink(vs[i])
+		if vs[i] == pkgpath {
+			name = "**" + name + "** (this page)"
+		}
+		b.WriteString("| " + name + " | " + strconv.Itoa(a.Score) + " | " + a.Grade + " | " + verdictText(a.Verdict) + " | " + change + " |\n")
+	}
+	b.WriteString("\n")
 }
 
 // latestSuccessor returns the newest successor an author named.
@@ -169,27 +251,40 @@ func latestSuccessor(rec *record) string {
 	return ""
 }
 
-// diffRules describes which rules appeared or were resolved between scans.
-func diffRules(prev, next []Finding) string {
+// diffFindings describes which rules disappeared or appeared between two
+// scans. A rule that was PROVEN and is gone is "resolved"; a warning that is
+// gone is only "no longer detected", since a missing warning proves nothing.
+func diffFindings(prev, next []Finding) string {
 	had, has := map[string]bool{}, map[string]bool{}
+	proven := map[string]bool{}
 	for _, f := range prev {
 		had[f.Rule] = true
+		if f.Label == LabelProven {
+			proven[f.Rule] = true
+		}
 	}
 	for _, f := range next {
 		has[f.Rule] = true
 	}
 	var parts []string
+	done := map[string]bool{}
 	for _, f := range prev {
-		if !has[f.Rule] {
+		if has[f.Rule] || done[f.Rule] {
+			continue
+		}
+		done[f.Rule] = true
+		if proven[f.Rule] {
 			parts = append(parts, f.Rule+" resolved")
-			has[f.Rule] = true // report once
+		} else {
+			parts = append(parts, f.Rule+" no longer detected")
 		}
 	}
 	for _, f := range next {
-		if !had[f.Rule] {
-			parts = append(parts, f.Rule+" new")
-			had[f.Rule] = true
+		if had[f.Rule] || done[f.Rule] {
+			continue
 		}
+		done[f.Rule] = true
+		parts = append(parts, f.Rule+" new")
 	}
 	if len(parts) == 0 {
 		return "no rule changes"
@@ -204,23 +299,4 @@ func reportURL(uri string) string {
 		uri = "https://ipfs.filebase.io/ipfs/" + cid
 	}
 	return sanitize.URL(uri)
-}
-
-// ruleGuidance is the fix guidance, written once per rule.
-func ruleGuidance(rule string) (title, guide, fix string) {
-	switch rule {
-	case "B01":
-		return "getter returns a pointer into state", "§5.1, §5.1a",
-			"return copies or plain values, never a pointer into package state, and keep mutating methods unexported."
-	case "B05":
-		return "IsUser() guards an OriginSend payment", "§5.5",
-			"use `cur.Previous().IsUserCall()` with the `OriginSend()` amount check; `IsUser()` also accepts `maketx run` callers that keep the coins."
-	case "B03":
-		return "caller-supplied callback under the realm's authority", "§3C, §5.3",
-			"never invoke a caller-supplied function or interface while holding this realm's authority."
-	case "B09":
-		return "external Teller used without IsCanonicalTeller", "§5.4",
-			"check `grc20.IsCanonicalTeller(t)` before calling a Teller passed in by a caller."
-	}
-	return "see the full report", "", "see the full report."
 }

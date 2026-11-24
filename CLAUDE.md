@@ -29,20 +29,22 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 - The realm recomputes score, grade and verdict from attested findings; attesters cannot submit a score.
 - Other realms build policies with `Custom(n).With...()`; a `bouncer.Policy{}` literal in a foreign realm panics.
 - `testing.SetRealm` is called inline in tests, never in helpers.
+- Passport details (snippet, exploit, evidence) are posted after `Attest` with `AddDetail`, set once per finding, by the same attester, 32 KB cap per attestation; the full report stays on IPFS.
+- A rule that disappears between scans is "resolved" only if it was PROVEN; a vanished warning is "no longer detected".
+- Versions of a package are grouped by their `/vN` suffix; the Passport shows every version and what changed.
 
 ### Known gaps
 - CI run on GitHub not yet observed from here (Benny checks the Actions tab).
 - `<gno-form>` submit through a browser wallet untested.
 - Week-1 checks still open: `vm/qfile` on testnet, `data:` SVG in gnoweb, scheduled Action speed, name availability.
-- Passport has no code snippets or exploit display yet; no badge; no bot.
+- No badge; no bot. The prover runs the demo vault from its `init` state, which is empty under `gno test`, so the v1 evidence shows a new zero-balance ledger row, not a drained balance.
 - Rules beyond B01/B05 not written, so the self-scan only covers those two.
 - Testnet: registry and demo vaults submitted 2026-11-24 and waiting for the approver (registry passed; see `docs/verification.md`).
 
 ### Next steps (in order)
-1. Move module paths to `g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj` and deploy the registry and demo vaults to `onyx-1`.
-2. Passport page with code snippets, fixes and proven exploits.
-3. Badge package (`p/<address>/bouncer/badge/v0`).
-4. Scanner bot (`bot.yml`, `bouncer bot --once`).
+1. Confirm the registry and vaults go live on `onyx-1`; the new Passport ships at the next registry path (`bouncer/v1`), since `v0` cannot be overwritten.
+2. Badge package (`p/<address>/bouncer/badge/v0`).
+3. Scanner bot (`bot.yml`, `bouncer bot --once`).
 
 ---
 
@@ -251,11 +253,14 @@ func Attest(cur realm, pkgpath string, /* fields */)  // attester allowlist only
 func Dispute(cur realm, pkgpath string, reportHash string, note string)
 func Reply(cur realm, pkgpath string, note string, successor string) // author only
 func AddAttester(cur realm, addr address)             // admin only
+func AddDetail(cur realm, pkgpath string, id uint64, index int, snippet, attack, exploit, before, after string) // the attestation's attester, once per finding
 
 // Reads: pure, non-crossing, return values (never pointers into state), no callbacks.
 func Score(pkgpath string) (int, bool)
 func Check(pkgpath string, policy Policy) bool        // Strict, Standard, Custom
 func Badge(pkgpath string) string                     // Markdown image with a data: SVG
+func Versions(pkgpath string) []string                 // every attested /vN of the same package
+func RuleGuidance(rule string) (Guidance, bool)        // fix guidance, written once per rule
 func Render(path string) string
 ```
 

@@ -27,6 +27,7 @@ func reset() {
 	openRequests = avl.NewTree()
 	records = avl.NewTree()
 	byAuthor = avl.NewTree()
+	families = avl.NewTree()
 	disputes = avl.NewTree()
 	recent = nil
 	totalFindings, totalProven = 0, 0

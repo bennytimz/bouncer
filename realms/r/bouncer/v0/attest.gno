@@ -11,13 +11,22 @@ import (
 	"gno.land/p/nt/seqid/v0"
 )
 
-// Finding is one attested finding.
+// Finding is one attested finding. The detail fields (Snippet onward) are
+// filled once, after Attest, by AddDetail.
 type Finding struct {
 	Rule     string // B01 ...
 	Severity string // critical, high, medium
 	Label    string // PROVEN, NOT REPRODUCED, STATIC WARNING
 	File     string
 	Line     int
+	Func     string // enclosing function, if known
+
+	Detailed bool   // AddDetail has run for this finding
+	Snippet  string // the vulnerable code
+	Attack   string // what the exploit did, one line (PROVEN only)
+	Exploit  string // the attacker source that ran (PROVEN only)
+	Before   string // evidence before the attack (PROVEN only)
+	After    string // evidence after the attack (PROVEN only)
 }
 
 // Attestation is a scan result posted by an attester.
@@ -63,8 +72,8 @@ const (
 )
 
 // Attest records a scan result for pkgpath. Attesters only. findings is a
-// ";"-separated list of "RULE,severity,LABEL,file,line" entries ("" for
-// none). Score, grade and verdict are computed here from the findings and
+// ";"-separated list of "RULE,severity,LABEL,file,line[,func]" entries (""
+// for none), in the report's order. Score, grade and verdict are computed here from the findings and
 // dependency counts.
 func Attest(cur realm, pkgpath, sourceHash, scannerVersion, rulesetHash, toolchain, reportHash, reportURI, findings string, directAtRisk, indirectAtRisk, unverified int) uint64 {
 	attester := assertAttester(cur)
@@ -96,6 +105,7 @@ func Attest(cur realm, pkgpath, sourceHash, scannerVersion, rulesetHash, toolcha
 		if author, ok := authorOf(pkgpath); ok {
 			addToAuthor(author, pkgpath)
 		}
+		addToFamily(pkgpath)
 	} else {
 		if len(rec.history) >= maxHistory {
 			panic("attestation history is full for this package")
@@ -189,8 +199,8 @@ func parseFindings(s string) []Finding {
 	}
 	for _, e := range entries {
 		parts := strings.Split(e, ",")
-		if len(parts) != 5 {
-			panic("finding must be RULE,severity,LABEL,file,line: " + e)
+		if len(parts) != 5 && len(parts) != 6 {
+			panic("finding must be RULE,severity,LABEL,file,line[,func]: " + e)
 		}
 		f := Finding{Rule: parts[0], Severity: parts[1], Label: parts[2], File: parts[3]}
 		if !isRuleID(f.Rule) {
@@ -214,9 +224,33 @@ func parseFindings(s string) []Finding {
 			panic("invalid line: " + parts[4])
 		}
 		f.Line = line
+		if len(parts) == 6 {
+			if !isIdent(parts[5]) {
+				panic("invalid function name: " + parts[5])
+			}
+			f.Func = parts[5]
+		}
 		out = append(out, f)
 	}
 	return out
+}
+
+// isIdent accepts a Go identifier, optionally a method as Type.Method.
+func isIdent(s string) bool {
+	if s == "" || len(s) > 64 {
+		return false
+	}
+	for _, part := range strings.Split(s, ".") {
+		if part == "" || part[0] >= '0' && part[0] <= '9' {
+			return false
+		}
+		for _, c := range part {
+			if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_') {
+				return false
+			}
+		}
+	}
+	return true
 }
 
 func isRuleID(s string) bool {

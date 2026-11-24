@@ -79,7 +79,7 @@ func Prove(ctx context.Context, pkg *parse.Package, findings []rules.Finding, op
 		if err != nil {
 			return rep, err
 		}
-		rep.Findings = append(rep.Findings, report.ProvedFinding{Finding: f, Proof: proof})
+		rep.Findings = append(rep.Findings, report.ProvedFinding{Finding: f, Snippet: report.Snippet(pkg, f), Proof: proof})
 	}
 	return rep, nil
 }

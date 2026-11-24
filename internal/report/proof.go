@@ -37,7 +37,9 @@ type Proof struct {
 // ProvedFinding is a finding with its proof.
 type ProvedFinding struct {
 	rules.Finding
-	Proof Proof `json:"proof"`
+	// Snippet is the vulnerable code, as shown on the Passport.
+	Snippet string `json:"snippet,omitempty"`
+	Proof   Proof  `json:"proof"`
 }
 
 // ProveReport is the result of proving one package's findings.

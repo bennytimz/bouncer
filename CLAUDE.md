@@ -11,7 +11,7 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 
 ---
 
-## Status (keep this current; last updated 2026-11-24 03:21 UTC)
+## Status (keep this current; last updated 2026-11-24 22:56 UTC)
 
 ### Done (all on `main`)
 - **Scanner** (`bouncer scan`): loader, B01 and B05, corpus check against `expected.json`, self-scan test.
@@ -24,23 +24,23 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 - **CI** (`ci.yml`) pinned to the onyx release (v1.8.0-rc.1, `fc79041f4`).
 - **Flaky prover test:** 120/120 runs passed (60 on the old commit, 60 on the new one, both under load); not reproduced. If it shows up in CI, save the full output.
 
-### Testnet (onyx-1) package states at 03:21 UTC
-Deploys are inert until the approver enables them; check https://gpas.onyx.testnets.gno.land/?path=<pkgpath>.
+### Testnet (onyx-1) package states at 22:56 UTC (2026-11-24)
+All passed the approver and are live (checked with `vm/qrender` / `vm/qeval`). Status page: https://gpas.onyx.testnets.gno.land/?path=<pkgpath>.
 
 | Package | State |
 |---|---|
-| `gno.land/p/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/badge/v0` | inert; passed, enabling at 03:54Z |
-| `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v1` | inert; in review queue (waits for the badge import) |
+| `gno.land/p/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/badge/v0` | **live** (passed 16:42Z) |
+| `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v1` | **live** (passed 16:43Z); Noticeboard renders, 0 Passports, bot not yet an attester |
 | `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v0` | **live**; older test deploy (no Passport details, badge or bot reads); do not use |
-| `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1` | inert; in review queue |
-| `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v2` | inert; in review queue |
+| `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1` | **live** (passed 16:59Z) |
+| `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v2` | **live** (passed 16:59Z) |
 
 Final registry deploy: **Dec 12**, at the next free `/vN`.
 
 ### Bot
 - Address: `g1ed4syrr7g54yks8lv36ayluwt56c4ds6rv59m6` (key `bouncer-bot`, Benny's keybase), 100 GNOT on testnet.
 
-### Pending on Benny (once `bouncer/v1` is live)
+### Pending on Benny (`bouncer/v1` is live; none of these done as of 22:56 UTC)
 1. `bash scripts/add-attester.sh g1ed4syrr7g54yks8lv36ayluwt56c4ds6rv59m6` (asks for the `bouncer` key password; prints `IsAttester`).
 2. GitHub Actions secrets: `BOUNCER_BOT_MNEMONIC` (bot mnemonic) and `BOUNCER_KEY_PASSWORD` (any password; only protects the runner's temporary keybase).
 Then: trigger `bot` with workflow_dispatch after a `RequestScan` for `vault/v1`, and confirm the Passport and the `data:` SVG badge on testnet gnoweb.

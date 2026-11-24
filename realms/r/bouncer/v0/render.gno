@@ -85,6 +85,7 @@ func renderPassport(pkgpath string) string {
 	a := rec.history[len(rec.history)-1]
 
 	b.WriteString("## " + strconv.Itoa(a.Score) + " / 100 · Grade " + a.Grade + " · " + verdictText(a.Verdict) + "\n\n")
+	b.WriteString(Badge(pkgpath) + "\n\n")
 	b.WriteString("_" + Disclaimer + "_\n\n")
 	if successor := latestSuccessor(rec); successor != "" {
 		b.WriteString("The author points to a newer version: " + passportLink(successor) + "\n\n")
@@ -142,6 +143,9 @@ func renderPassport(pkgpath string) string {
 	}
 
 	renderVersions(&b, pkgpath)
+
+	b.WriteString("## Badge\n\nShow this live badge on your realm's page by adding one line to its `Render`:\n\n")
+	b.WriteString(sanitize.LanguageCodeBlock("go", "out += bouncer.Badge(\""+pkgpath+"\") // import \""+selfPath+"\"") + "\n\n")
 
 	if len(rec.history) > 1 {
 		b.WriteString("## Scans of this version\n\n| Date | Score | Grade | Findings | Change |\n| --- | --- | --- | --- | --- |\n")

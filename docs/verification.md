@@ -166,7 +166,7 @@ Recovery (gnomcp's guidance): if a package stays parked, check the gpas board fi
 
 - [x] `testing` helpers can simulate an attacker realm (B01: filetest `PKGPATH`) and a MsgRun payment bypass (B05: `SetRealm` + `runtime.NewRealm` + `SetOriginSend`)
 - [x] `vm/qfile` returns a package's full source on testnet: `-data <pkgpath>` lists files, `-data <pkgpath>/<file>` returns the file (checked on `p/nt/avl/v0`, identical to the mainnet copy)
-- [ ] gnoweb renders a `data:` SVG inside a Markdown image
+- [~] gnoweb renders a `data:` SVG inside a Markdown image: gnoweb's image policy (`AllowSvgDataImage`, onyx release) rejects every `data:` URI except `image/svg+xml`; on gnodev the Passport's badge comes out as `<img src="data:image/svg+xml;base64,...">`. Still to confirm on testnet once the registry is live.
 - [~] `<gno-form exec>` works for `RequestScan`: renders as an exec form in gnoweb (gnodev); submitting through a wallet is not yet tested
 - [x] `Check()` can be called cross-realm under crossing rules (gnodev, `lending` realm). Policies come from constructors, not literals.
 - [ ] A scheduled GitHub Action run is fast enough

@@ -185,3 +185,23 @@ func TestPassportFindings(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(page, "### 4. B42: see the full report"))
 	uassert.False(t, strings.Contains(page, "## Versions")) // only one version
 }
+
+func TestBadge(cur realm, t *testing.T) {
+	reset()
+	addBot(cur)
+	p := "gno.land/r/demo/bv/v1"
+	uassert.True(t, strings.HasPrefix(Badge(p), "[![Bouncer: not scanned](data:image/svg+xml;base64,"))
+	uassert.Equal(t, "", Badge("not a path"))
+
+	attest(cur, p, hash("c"), "B01,high,PROVEN,vault.gno,69", 0)
+	got := Badge(p)
+	uassert.True(t, strings.HasPrefix(got, "[![Bouncer: grade B, score 75, not recommended for integration](data:image/svg+xml;base64,"), got)
+	uassert.True(t, strings.HasSuffix(got, ":realm/"+p+")"), got)
+	uassert.True(t, strings.Contains(Render("realm/"+p), got), "badge on page")
+	uassert.True(t, strings.Contains(Render("realm/"+p), `out += bouncer.Badge("`+p+`")`), "snippet")
+
+	attest(cur, p, hash("d"), "B01,high,NOT REPRODUCED,vault.gno,69", 0)
+	uassert.True(t, strings.Contains(Badge(p), "score 90, review before integration"), Badge(p)[:120])
+	attest(cur, p, hash("e"), "", 0)
+	uassert.True(t, strings.Contains(Badge(p), "score 100, no known Critical or High issues"))
+}

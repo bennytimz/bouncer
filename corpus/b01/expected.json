@@ -6,6 +6,47 @@
     ],
     "findings": []
   },
+  "unseen": {
+    "package": "gno.land/r/bouncer/corpus/b01/unseen",
+    "files": [
+      "registry.gno"
+    ],
+    "findings": [
+      {
+        "rule": "B01",
+        "severity": "high",
+        "file": "registry.gno",
+        "line": 85,
+        "column": 9,
+        "func": "Listed",
+        "message": "Listed returns []*Token pointing into package state \"listed\". Token has exported mutators (Mint): any realm can call them on the returned pointer and the write commits under this realm's authority.",
+        "fix": "Return a copy or plain values (for example a []Entry of values, or a single field), never a pointer into package state. Keep mutating methods unexported and reach them only through crossing functions that check the caller.",
+        "guide": "§5.1, §5.1a"
+      },
+      {
+        "rule": "B01",
+        "severity": "high",
+        "file": "registry.gno",
+        "line": 90,
+        "column": 9,
+        "func": "BySymbol",
+        "message": "BySymbol returns *Token pointing into package state \"registry\". Token has exported mutators (Mint): any realm can call them on the returned pointer and the write commits under this realm's authority.",
+        "fix": "Return a copy or plain values (for example a []Entry of values, or a single field), never a pointer into package state. Keep mutating methods unexported and reach them only through crossing functions that check the caller.",
+        "guide": "§5.1, §5.1a"
+      },
+      {
+        "rule": "B01",
+        "severity": "high",
+        "file": "registry.gno",
+        "line": 95,
+        "column": 9,
+        "func": "NextListingID",
+        "message": "NextListingID returns *seqid.ID pointing into package state \"listingID\". seqid.ID has exported mutators (Next, TryNext): any realm can call them on the returned pointer and the write commits under this realm's authority.",
+        "fix": "Return a copy or plain values (for example a []Entry of values, or a single field), never a pointer into package state. Keep mutating methods unexported and reach them only through crossing functions that check the caller.",
+        "guide": "§5.1, §5.1a"
+      }
+    ]
+  },
   "vulnerable": {
     "package": "gno.land/r/bouncer/corpus/b01/vulnerable",
     "files": [

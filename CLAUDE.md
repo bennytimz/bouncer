@@ -25,6 +25,7 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 - Run the **Gno toolchain (`gno`, `gnokey`, `gnodev`) in WSL**. Install from source per https://docs.gno.land/builders/install. Do git/GitHub operations from whichever side the repo is cloned on, and keep identity consistent (below).
 - The Go CLI must work on Windows and Linux. **Normalize paths with `filepath.ToSlash` before comparing or matching.** A Windows scan that silently reports zero findings because of backslashes is a known failure mode here. If a scan looks suspiciously clean, spot-check the raw files.
 - **Free tools only.** No paid APIs, no paid hosting. The scanner bot runs on GitHub Actions (free for public repos).
+- **CI needs network or a cache for Gno deps.** `gno test` downloads `/p/` dependencies that aren't in the workspace (e.g. `gno.land/p/nt/avl/v0`) from mainnet into `$GNOHOME/pkg/mod` (default `~/.config/gno/pkg/mod`). Cache that directory in GitHub Actions with `actions/cache`.
 
 ### Git rules
 
@@ -133,7 +134,7 @@ Each rule cites the section of the Gno security guide (https://docs.gno.land/res
 
 | Rule | Catches | Guide | Severity | Generator |
 |---|---|---|---|---|
-| B01 | Exported func returns a pointer into package state (`*avl.Tree`, `*T`, `[]*T`, struct with exported `/p/` pointer) | §5.1, §5.1a | High | **Must** |
+| B01 | Exported func returns a pointer into package state (`*avl.Tree`, `*T`, `[]*T`, struct with exported `/p/` pointer) **whose type has an exported mutating method** (known `/p/` mutators such as `avl.Tree`, or a same-package type whose method writes its receiver). Readonly taint already blocks direct writes, so pointers to types without mutators are not flagged. | §5.1, §5.1a | High | **Must** |
 | B05 | `IsUser()` used to guard an `OriginSend` payment (MsgRun bypass); correct is `cur.Previous().IsUserCall()` | §5.5 | Critical | **Must** |
 | B03 | Caller-supplied func/interface invoked under the realm's own authority | §3C, §5.3 | Critical | Should |
 | B09 | External `Teller` used without `IsCanonicalTeller` | §5.4 | High | Should |
@@ -168,7 +169,7 @@ Implementation notes:
 - `// TypeCheckError:` does **not** work in package filetests (gnovm-internal only). A generated exploit that doesn't compile is **NOT REPRODUCED**. Run each exploit in its own temporary package so one compile error can't fail the others.
 - B01 note: readonly taint blocks *direct* writes through a leaked pointer. The exploit is a call to a *mutating method* on it. Only flag pointer returns whose type has a mutator.
 - Cross-realm panics abort the whole transaction, and `recover()` in another realm can't catch them. So a proof is a clean pass/fail.
-- B05's proof is a MsgRun-style ephemeral caller that triggers the guarded function without the coins reaching the realm.
+- B05's proof is a MsgRun-style ephemeral caller that triggers the guarded function without the coins reaching the realm. **Verified:** a `_test.gno` in a copy of the target package uses `testing.SetRealm(runtime.NewRealm(addr, "gno.land/e/"+addr+"/run"))` plus `testing.SetOriginSend(...)`, then calls the guarded function with `cross(cur)`. A filetest can't do this (`/e/` paths run without `cur`), and `testing.MakeRealm` fails `IsCurrent()`.
 
 ---
 

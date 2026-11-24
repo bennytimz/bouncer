@@ -20,8 +20,11 @@ PKGS=(
 
 for p in "${PKGS[@]}"; do
   read -r dir path deposit <<<"$p"
-  if gnokey query vm/qpkgmeta_json -data "$path" -remote "$REMOTE" 2>/dev/null | grep -q '"status":"live"'; then
-    echo "== $path is already live, skipping"
+  status=$(gnokey query vm/qpkgmeta_json -data "$path" -remote "$REMOTE" 2>/dev/null | grep -o '"status":"[a-z]*"' | cut -d'"' -f4 || true)
+  if [ "$status" = "live" ] || [ "$status" = "inert" ]; then
+    # A parked (inert) path is waiting for the approver. Resubmitting would
+    # replace the parked code and restart review, so it is never automatic.
+    echo "== $path is already $status, skipping"
     continue
   fi
   echo "== deploying $path"

@@ -31,8 +31,8 @@ const (
 	labelColor = "#333333"
 	maxText    = 40  // runes, per side
 	maxAlt     = 120 // runes of alt text
-	charWidth  = 7  // px per character at 11px Verdana, rounded up
-	padding    = 8  // px either side of each text
+	charWidth  = 7   // px per character at 11px Verdana, rounded up
+	padding    = 8   // px either side of each text
 	height     = 20
 )
 

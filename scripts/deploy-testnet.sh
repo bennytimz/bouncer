@@ -30,9 +30,10 @@ for p in "${PKGS[@]}"; do
     -broadcast -chainid "$CHAIN" -remote "$REMOTE" "$KEY"
 done
 
-echo "== status (packages go live a few seconds after addpkg)"
+echo "== status (onyx parks deploys until its approver enables them; this can take an hour or more)"
 sleep 10
 for p in "${PKGS[@]}"; do
   read -r _ path _ <<<"$p"
   echo "$path: $(gnokey query vm/qpkgmeta_json -data "$path" -remote "$REMOTE" 2>&1 | grep -o '"status":"[a-z]*"' || echo unknown)"
 done
+echo "Approver verdicts: https://gpas.onyx.testnets.gno.land/?path=<pkgpath>"

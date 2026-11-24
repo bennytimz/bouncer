@@ -146,10 +146,26 @@ The one change made after the first run is generic. For known `/p/` types, the g
 - **`testing.SetRealm` applies to the frame that calls it.** Called from a helper, it is lost when the helper returns, and the next crossing call runs as the default caller. Call it inline right before the crossing call.
 - Use `uassert.AbortsWithMessage(t, cur, msg, func() { F(cross(cur), ...) })`. A `func(cur realm) { F(cur, ...) }` closure calls `F` without crossing, and its panic escapes.
 
+## Testnet deploy (onyx-1, 2026-11-24)
+
+Onyx runs **v1.8.0-rc.1** (commit `fc79041f4`, see `misc/deployments/onyx.gno.land/UPGRADES.md`). CI now pins that commit; the corpus, realms, demo and prover tests all pass on it.
+
+| Check | Result |
+|---|---|
+| Submission policy | `vm:p:code_submission_policy` = `inert`. `addpkg` parks the package; the approver oracle (gpao) type-checks it off-chain and sends `MsgEnablePackage`. `qpkgmeta_json` shows `"status":"inert"`, `pending:true`, reason "waiting for a package approver to enable it" until then, **and the same reason after a refusal**. |
+| Why a package is parked | The status board at https://gpas.onyx.testnets.gno.land (`/?path=<pkgpath>`) gives the verdict. Our registry: "passed, enabling at 03:07:39Z", one hour after the 02:07:39Z verdict. The vaults sat in a shared "in review queue" behind other builders' packages. Nothing in our code was wrong. |
+| Deposit cap | Not the cause. Measured on a local node: registry 75,474 bytes = 7.55 GNOT, vault v1 1.04 GNOT, v2 1.06 GNOT, under the 20 / 5 / 5 GNOT caps. The deposit is taken at enable, against the cap stored at submit; a failed enable leaves the package parked. |
+| Payable deploy | Refused under `inert` (`-send` with `addpkg`). The demo vault is funded with `Deposit` after it goes live. |
+| `maketx run` | `vm:p:run_submitters` allowlists one address, so MsgRun (and the live B05 attack) is not available to us on testnet. The B05 proof runs in `gno test`. |
+| CLA | Enforcement disabled on onyx (`r/sys/cla`); our key reads `HasValidSignature` = true anyway. |
+| Costs | Three deploys cost 9 GNOT including gas (91 of 100 left before enable). |
+
+Recovery (gnomcp's guidance): if a package stays parked, check the gpas board first. Redeploy to the same path with the same key only after a `rejected` verdict, once the cause is fixed (lint against the chain's release, fund the deposit).
+
 ## Week-1 checklist
 
 - [x] `testing` helpers can simulate an attacker realm (B01: filetest `PKGPATH`) and a MsgRun payment bypass (B05: `SetRealm` + `runtime.NewRealm` + `SetOriginSend`)
-- [ ] `vm/qfile` returns a package's full source on testnet
+- [x] `vm/qfile` returns a package's full source on testnet: `-data <pkgpath>` lists files, `-data <pkgpath>/<file>` returns the file (checked on `p/nt/avl/v0`, identical to the mainnet copy)
 - [ ] gnoweb renders a `data:` SVG inside a Markdown image
 - [~] `<gno-form exec>` works for `RequestScan`: renders as an exec form in gnoweb (gnodev); submitting through a wallet is not yet tested
 - [x] `Check()` can be called cross-realm under crossing rules (gnodev, `lending` realm). Policies come from constructors, not literals.

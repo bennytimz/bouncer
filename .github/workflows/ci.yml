@@ -13,7 +13,7 @@ env:
   GO_VERSION: "1.27.4"
   # Pinned gno toolchain: the commit everything in docs/verification.md was
   # checked against. Bump deliberately, together with that file.
-  GNO_COMMIT: f0f9c70fc7004d6a67d8cdafccff7128c625267b
+  GNO_COMMIT: fc79041f4cd1a7b3ed4b316dc5ac14162eb78730 # v1.8.0-rc.1, what onyx-1 runs
 
 jobs:
   test:

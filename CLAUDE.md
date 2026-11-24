@@ -36,6 +36,7 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 - Week-1 checks still open: `vm/qfile` on testnet, `data:` SVG in gnoweb, scheduled Action speed, name availability.
 - Passport has no code snippets or exploit display yet; no badge; no bot.
 - Rules beyond B01/B05 not written, so the self-scan only covers those two.
+- Testnet: registry and demo vaults submitted 2026-11-24 and waiting for the approver (registry passed; see `docs/verification.md`).
 
 ### Next steps (in order)
 1. Move module paths to `g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj` and deploy the registry and demo vaults to `onyx-1`.
@@ -310,6 +311,7 @@ These come from the security guide and Effective Gno. CI self-scan enforces most
 |---|---|
 | Testnet | Onyx, chain ID `onyx-1`, RPC `https://rpc.onyx.testnets.gno.land:443` (alias `https://rpc.latest.testnets.gno.land:443`), faucet https://faucet.gno.land |
 | gnoweb (testnet) | https://latest.testnets.gno.land |
+| Testnet release | v1.8.0-rc.1 (`fc79041f4`); CI pins it. Deploys are **inert** until the approver enables them; check https://gpas.onyx.testnets.gno.land before assuming anything failed. No `-send` on `addpkg`; `maketx run` is allowlisted. |
 | Mainnet | `gnoland-1`, RPC `https://rpc.gno.land:443`. **No deployment until after prizes; ask Benny first.** |
 | Docs | https://docs.gno.land, with the Interrealm v2 spec, Security guide, Effective Gno and query APIs (`vm/qeval`, `vm/qfile`, `vm/qrender`, `vm/qpkg_json`, `vm/qobject_json`) |
 | gnomcp | https://mcp.gno.dev (MCP for AI agents: read, eval, deploy to testnet) |

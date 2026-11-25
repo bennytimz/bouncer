@@ -125,11 +125,25 @@ func Integrate(cur realm, vault string) {
 | Policy | Passes when |
 | --- | --- |
 | `Standard()` | score ≥ 75 and no PROVEN Critical or High finding |
-| `Strict()` | score ≥ 90, no PROVEN finding, every dependency verified, no open disputes |
-| `Custom(n)` | score ≥ n and no PROVEN finding; loosen it with `.WithProvenMedium()` or `.WithOpenDisputes()`, tighten it with `.WithVerifiedDeps()` |
+| `Strict()` | score ≥ 90, no PROVEN finding, every dependency verified, attestation not disputed |
+| `Custom(n)` | score ≥ n, no PROVEN finding, not disputed; loosen it with `.WithProvenMedium()` or `.WithDisputed()`, tighten it with `.WithVerifiedDeps()` |
 
 No policy accepts a red verdict. Build policies with these constructors: a
 `bouncer.Policy{...}` literal in another realm panics.
+
+**Disputes** (from `bouncer/v3`). Anyone can challenge an attestation with a
+1 GNOT deposit (`gnokey maketx call -func Dispute -send 1000000ugnot ...`).
+An open dispute changes no score or policy: it shows on the Passport and
+queues a re-scan. The bot re-scans under the disputed attestation's exact
+conditions (source, rule set, scanner version, toolchain); reports are
+deterministic, so:
+- a **different** report hash upholds the dispute: the attestation is marked
+  disputed (`Strict()` and a bare `Custom(n)` refuse it) and the deposit is
+  refunded;
+- the **same** hash rejects it: the deposit stays with the registry.
+
+If the scanner has changed since, the bot attests afresh and closes the
+dispute with a refund instead.
 
 Other reads:
 - `Score(pkgpath)`

@@ -95,6 +95,9 @@ func TestDetailsLimits(t *testing.T) {
 	}
 }
 
+// fakeDisputes is what fakeNode's OpenDisputesText returns (API 3).
+var fakeDisputes string
+
 // fakeNode serves the registry reads and the demo vault's source.
 // api, if given, is the registry's APIVersion (none: an API-1 registry).
 func fakeNode(t *testing.T, pkgpath, dir, open, latest string, api ...int) *httptest.Server {
@@ -121,6 +124,10 @@ func fakeNode(t *testing.T, pkgpath, dir, open, latest string, api ...int) *http
 				out = []byte("(" + strconv.Quote(open) + " string)")
 			case registry + ".LatestHashes(" + strconv.Quote(pkgpath) + ")":
 				out = []byte("(" + strconv.Quote(latest) + " string)")
+			case registry + ".OpenDisputesText(5)":
+				if len(api) > 0 && api[0] >= 3 {
+					out = []byte("(" + strconv.Quote(fakeDisputes) + " string)")
+				}
 			case registry + ".APIVersion()":
 				if len(api) > 0 {
 					out = []byte("(" + strconv.Itoa(api[0]) + " int)")
@@ -479,5 +486,90 @@ func TestPlanOrderAndDependencyPlans(t *testing.T) {
 	bad := Plan{RequestID: "0", PkgPath: "gno.land/p/nt/avl/v0", Action: "close", Dependency: true}
 	if validatePlan(bad) == nil {
 		t.Error("a dependency plan that closes a request was accepted")
+	}
+}
+
+func TestPrepareAndSubmitDisputes(t *testing.T) {
+	pkgpath := "gno.land/r/demo/vault/v2"
+	srv0 := fakeNode(t, pkgpath, "../../demo/vault/v2", "", "")
+	dir := t.TempDir()
+	if _, err := chain.NewClient(srv0.URL).FetchPackage(context.Background(), pkgpath, dir); err != nil {
+		t.Fatal(err)
+	}
+	srv0.Close()
+	src, rs, ver := report.SourceHash(mustLoad(t, dir)), rules.RulesetHash(), prove.ToolVersion()
+	current := src + " " + rs + " " + ver
+	t.Cleanup(func() { fakeDisputes = "" })
+
+	// 7: disputed attestation made under today's exact conditions: settle.
+	// 8: made with an older scanner, and the latest already re-scanned: close by hand.
+	fakeDisputes = "7 " + pkgpath + " " + src + " " + rs + " " + ver + " t\n" +
+		"8 " + pkgpath + " " + src + " " + rs + " 0.0.1 t\n"
+	srv := fakeNode(t, pkgpath, "../../demo/vault/v2", "", current, 3)
+	work := t.TempDir()
+	cfg := PrepareConfig{Client: chain.NewClient(srv.URL), Registry: registry, WorkDir: work, ReportURLBase: "https://example.org/r", Toolchain: "t", Limit: 5}
+	plans, err := Prepare(context.Background(), cfg)
+	srv.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plans) != 2 || plans[0].Action != "settle" || plans[0].Dispute != "7" || plans[1].Action != "resolve" || plans[1].Dispute != "8" {
+		t.Fatalf("%+v", plans)
+	}
+	body, err := os.ReadFile(filepath.Join(work, plans[0].ReportFile))
+	if err != nil || report.Hash(body) != plans[0].RescanHash {
+		t.Fatalf("settle hash must be the re-scan report's hash: %v", err)
+	}
+	bin, calls := fakeGnokey(t)
+	signer := chain.Signer{Gnokey: bin, Key: "bot", Password: "secret", ChainID: "dev", Remote: "x", GasFee: "1ugnot", GasWanted: "1"}
+	if err := Submit(context.Background(), SubmitConfig{Signer: signer, Registry: registry, WorkDir: work}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(calls); string(got) != "SettleDispute\nResolveDispute\n" {
+		t.Fatalf("calls %q", got)
+	}
+
+	// 9: older conditions and no newer attestation: attest afresh, then close.
+	fakeDisputes = "9 " + pkgpath + " " + src + " " + rs + " 0.0.1 t\n"
+	srv = fakeNode(t, pkgpath, "../../demo/vault/v2", "", "", 3)
+	defer srv.Close()
+	cfg.Client, cfg.WorkDir = chain.NewClient(srv.URL), t.TempDir()
+	plans, err = Prepare(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plans) != 1 || plans[0].Action != "attest" || plans[0].Dispute != "9" {
+		t.Fatalf("%+v", plans)
+	}
+	bin, calls = fakeGnokey(t)
+	signer.Gnokey = bin
+	if err := Submit(context.Background(), SubmitConfig{Signer: signer, Registry: registry, WorkDir: cfg.WorkDir}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(calls); string(got) != "Attest\nResolveDispute\n" {
+		t.Fatalf("calls %q", got)
+	}
+	args, _ := os.ReadFile(calls + ".args")
+	if !strings.Contains(string(args), "see attestation 7") {
+		t.Errorf("the close note names the new attestation: %s", args)
+	}
+}
+
+func TestValidatePlanDisputes(t *testing.T) {
+	ok := Plan{RequestID: "0", PkgPath: "gno.land/r/demo/x", Dispute: "3", Action: "settle", RescanHash: strings.Repeat("a", 64)}
+	if err := validatePlan(ok); err != nil {
+		t.Fatal(err)
+	}
+	bad := []Plan{
+		{RequestID: "0", PkgPath: "gno.land/r/demo/x", Dispute: "3", Action: "settle", RescanHash: "zz"},
+		{RequestID: "0", PkgPath: "gno.land/r/demo/x", Action: "settle", RescanHash: strings.Repeat("a", 64)},
+		{RequestID: "5", PkgPath: "gno.land/r/demo/x", Dispute: "3", Action: "resolve", Note: "x"},
+		{RequestID: "0", PkgPath: "gno.land/r/demo/x", Dispute: "3 ", Action: "resolve", Note: "x"},
+		{RequestID: "0", PkgPath: "gno.land/r/demo/x", Dispute: "3", Action: "resolve"},
+	}
+	for _, p := range bad {
+		if validatePlan(p) == nil {
+			t.Errorf("accepted %+v", p)
+		}
 	}
 }

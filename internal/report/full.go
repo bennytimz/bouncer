@@ -33,8 +33,19 @@ type FullReport struct {
 // Disclaimer is the same sentence every Passport shows.
 const Disclaimer = "A high score means Bouncer found no issues with its current rules. It is not a guarantee of safety."
 
-// JSON encodes r deterministically.
-func (r FullReport) JSON() ([]byte, error) { return encode(r) }
+// JSON encodes r deterministically. Infrastructure retries are left out:
+// they record toolchain flakes, not the result, and two honest scans of the
+// same source must produce the same bytes (a dispute is settled by
+// comparing report hashes).
+func (r FullReport) JSON() ([]byte, error) {
+	fs := make([]ProvedFinding, len(r.Findings))
+	copy(fs, r.Findings)
+	for i := range fs {
+		fs[i].Proof.InfraRetries = nil
+	}
+	r.Findings = fs
+	return encode(r)
+}
 
 // Hash is the hex sha256 of b.
 func Hash(b []byte) string {

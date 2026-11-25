@@ -55,21 +55,28 @@ jobs:
     timeout-minutes: 30
     steps:
       # Cheap check first, so an idle run costs seconds, not a toolchain setup.
-      - name: Any open requests?
+      - name: Any open requests or disputes?
         id: check
         env:
           DEPENDENCIES: ${{ inputs.dependencies }}
         run: |
-          data=$(printf '%s.OpenRequestsText(1)' "$REGISTRY" | od -An -tx1 | tr -d ' \n')
-          resp=$(curl -sf --max-time 30 "$RPC/abci_query?path=%22vm/qeval%22&data=0x$data")
-          open=$(printf '%s' "$resp" | python3 -c '
+          # has EXPR: "yes" if the registry read returns a non-empty string,
+          # "no" if empty, "missing" if the registry has no such function.
+          has() {
+            data=$(printf '%s.%s' "$REGISTRY" "$1" | od -An -tx1 | tr -d ' \n')
+            curl -sf --max-time 30 "$RPC/abci_query?path=%22vm/qeval%22&data=0x$data" | python3 -c '
           import base64, json, sys
           r = json.load(sys.stdin)["result"]["response"]["ResponseBase"]
           if r["Error"]:
-              sys.exit("query failed: " + (r["Log"] or "").splitlines()[0])
-          print("no" if base64.b64decode(r["Data"] or "") == b"(\"\" string)" else "yes")')
-          echo "open requests: $open"
-          run=$open
+              print("missing"); sys.exit(0)
+          print("no" if base64.b64decode(r["Data"] or "") == b"(\"\" string)" else "yes")'
+          }
+          open=$(has 'OpenRequestsText(1)')
+          [ "$open" = missing ] && { echo "OpenRequestsText query failed" >&2; exit 1; }
+          disputes=$(has 'OpenDisputesText(1)') # missing before registry API 3
+          echo "open requests: $open; open disputes: $disputes"
+          run=no
+          if [ "$open" = yes ] || [ "$disputes" = yes ]; then run=yes; fi
           if [ "$DEPENDENCIES" = true ]; then run=yes; echo "dependencies: yes"; fi
           echo "run=$run" >> "$GITHUB_OUTPUT"
 

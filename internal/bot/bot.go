@@ -46,7 +46,7 @@ const (
 type Plan struct {
 	RequestID  string      `json:"request_id"`
 	PkgPath    string      `json:"pkgpath"`
-	Action     string      `json:"action"` // "attest" or "close"
+	Action     string      `json:"action"` // "attest", "close", "settle" or "resolve"
 	Note       string      `json:"note,omitempty"`
 	Attest     *AttestArgs `json:"attest,omitempty"`
 	Details    []Detail    `json:"details,omitempty"`
@@ -54,10 +54,18 @@ type Plan struct {
 	// Dependency marks a package scanned for DepsOf, without a request
 	// (RequestID "0"). Its only action is attest.
 	Dependency bool `json:"dependency,omitempty"`
+	// Dispute is the dispute this plan answers (RequestID "0"): "settle"
+	// sends SettleDispute with RescanHash; "resolve" sends ResolveDispute
+	// with Note; "attest" attests afresh, then resolves it.
+	Dispute    string `json:"dispute,omitempty"`
+	RescanHash string `json:"rescan_hash,omitempty"`
 }
 
 // label names the plan in logs.
 func (p Plan) label() string {
+	if p.Dispute != "" {
+		return "dispute " + p.Dispute
+	}
 	if p.Dependency {
 		return "dependency " + p.PkgPath
 	}
@@ -96,6 +104,7 @@ type Detail struct {
 type Result struct {
 	AttestationID string   `json:"attestation_id,omitempty"`
 	Closed        bool     `json:"closed,omitempty"`
+	Settled       bool     `json:"settled,omitempty"`
 	Errors        []string `json:"errors,omitempty"`
 }
 
@@ -129,6 +138,7 @@ var (
 	idRe       = regexp.MustCompile(`^[0-9]{1,19}$`)
 	depEntryRe = regexp.MustCompile(`^[di],gno\.land/[rp]/[a-z0-9_]+(/[a-z0-9_]+)+$`)
 	uriRe      = regexp.MustCompile(`^(ipfs://|https://)[A-Za-z0-9./_~-]+$`)
+	hex64Re    = regexp.MustCompile(`^[0-9a-f]{64}$`)
 )
 
 // ParseRequests decodes the registry's OpenRequestsText output.
@@ -171,7 +181,7 @@ func Prepare(ctx context.Context, cfg PrepareConfig) ([]Plan, error) {
 			continue
 		}
 		logf(cfg.Log, "request %s: %s", rq.ID, rq.PkgPath)
-		p := prepareOne(ctx, cfg, rq)
+		p := prepareOne(ctx, cfg, rq, false)
 		if p.Action == "attest" {
 			attesting[rq.PkgPath] = true
 		}
@@ -180,6 +190,11 @@ func Prepare(ctx context.Context, cfg PrepareConfig) ([]Plan, error) {
 		}
 		logf(cfg.Log, "request %s: %s %s", rq.ID, p.Action, p.Note)
 		plans = append(plans, p)
+	}
+	dplans, err := prepareDisputes(ctx, cfg, attesting)
+	plans = append(plans, dplans...)
+	if err != nil {
+		return plans, err
 	}
 	if len(cfg.DepsOf) == 0 {
 		return plans, nil
@@ -193,7 +208,7 @@ func Prepare(ctx context.Context, cfg PrepareConfig) ([]Plan, error) {
 			continue
 		}
 		logf(cfg.Log, "dependency %s", path)
-		p := prepareOne(ctx, cfg, Request{ID: "0", PkgPath: path, Key: fmt.Sprintf("dep-%d", i+1)})
+		p := prepareOne(ctx, cfg, Request{ID: "0", PkgPath: path, Key: fmt.Sprintf("dep-%d", i+1)}, false)
 		if p.Action != "attest" {
 			logf(cfg.Log, "dependency %s: skipped: %s", path, p.Note)
 			continue
@@ -249,7 +264,69 @@ func dependencyList(ctx context.Context, cfg PrepareConfig) ([]string, error) {
 	return out, nil
 }
 
-func prepareOne(ctx context.Context, cfg PrepareConfig, rq Request) Plan {
+// prepareDisputes re-scans the packages of open disputes (registry API 3).
+// The bot settles a dispute only when it re-scans under the disputed
+// attestation's exact conditions (source, rule set, scanner version,
+// toolchain): then a different report hash really means the attestation
+// does not reproduce. Under newer conditions it attests afresh (unless
+// the latest attestation already uses them) and closes the dispute by
+// hand, which refunds the deposit and marks nothing.
+func prepareDisputes(ctx context.Context, cfg PrepareConfig, attesting map[string]bool) ([]Plan, error) {
+	api, err := cfg.Client.EvalInt(ctx, cfg.Registry, "APIVersion()")
+	if err != nil || api < 3 {
+		return nil, nil
+	}
+	text, err := cfg.Client.EvalString(ctx, cfg.Registry, "OpenDisputesText("+strconv.Itoa(cfg.Limit)+")")
+	if err != nil {
+		return nil, fmt.Errorf("reading open disputes: %w", err)
+	}
+	var plans []Plan
+	for _, line := range strings.Split(strings.TrimSpace(text), "\n") {
+		f := strings.Fields(line)
+		if len(f) == 0 {
+			continue
+		}
+		if len(f) != 6 || !idRe.MatchString(f[0]) || !pkgPathRe.MatchString(f[1]) {
+			return plans, fmt.Errorf("bad open dispute line %q", line)
+		}
+		id, path := f[0], f[1]
+		if attesting[path] {
+			logf(cfg.Log, "dispute %s: %s is being attested in this run; next run", id, path)
+			continue
+		}
+		key := "disp-" + id
+		logf(cfg.Log, "dispute %s: re-scanning %s", id, path)
+		p := prepareOne(ctx, cfg, Request{ID: "0", PkgPath: path, Key: key}, true)
+		if p.Action != "attest" {
+			logf(cfg.Log, "dispute %s: cannot re-scan (%s); left open for an admin", id, p.Note)
+			continue
+		}
+		p.Dispute = id
+		a := p.Attest
+		switch {
+		case a.SourceHash == f[2] && a.RulesetHash == f[3] && a.ScannerVersion == f[4] && a.Toolchain == f[5]:
+			p = Plan{RequestID: "0", PkgPath: path, Dispute: id, Action: "settle", RescanHash: a.ReportHash, ReportFile: p.ReportFile}
+		default:
+			latest, err := cfg.Client.EvalString(ctx, cfg.Registry, "LatestHashes("+strconv.Quote(path)+")")
+			if err == nil && Unchanged(latest, a.SourceHash, a.RulesetHash, a.ScannerVersion) {
+				p = Plan{RequestID: "0", PkgPath: path, Dispute: id, Action: "resolve",
+					Note: clipNote("The disputed attestation was made with an older scanner or toolchain; the latest attestation is a re-scan with scanner " + a.ScannerVersion + ".")}
+			} else {
+				attesting[path] = true
+			}
+		}
+		if err := writeJSON(filepath.Join(cfg.WorkDir, "plans", key+".json"), p); err != nil {
+			return plans, err
+		}
+		logf(cfg.Log, "dispute %s: %s", id, p.Action)
+		plans = append(plans, p)
+	}
+	return plans, nil
+}
+
+// prepareOne scans and proves rq's package. With force it does so even if
+// the latest attestation has the same source, rules and prover.
+func prepareOne(ctx context.Context, cfg PrepareConfig, rq Request, force bool) Plan {
 	closeWith := func(note string) Plan {
 		return Plan{RequestID: rq.ID, PkgPath: rq.PkgPath, Action: "close", Note: clipNote(note)}
 	}
@@ -275,7 +352,7 @@ func prepareOne(ctx context.Context, cfg PrepareConfig, rq Request) Plan {
 		return closeWith("Could not read the latest attestation: " + err.Error())
 	}
 	toolVersion := prove.ToolVersion()
-	if Unchanged(latest, sourceHash, rulesetHash, toolVersion) {
+	if !force && Unchanged(latest, sourceHash, rulesetHash, toolVersion) {
 		return closeWith("Unchanged since its latest attestation: same source, rules and prover.")
 	}
 	api := 1
@@ -467,6 +544,19 @@ func Submit(ctx context.Context, cfg SubmitConfig) error {
 
 func submitOne(ctx context.Context, cfg SubmitConfig, p Plan) Result {
 	var res Result
+	switch p.Action {
+	case "settle":
+		if _, err := cfg.Signer.Call(ctx, cfg.Registry, "SettleDispute", p.Dispute, p.RescanHash); err != nil {
+			res.Errors = append(res.Errors, err.Error())
+			logf(cfg.Log, "%s: settle failed: %v", p.label(), err)
+			return res
+		}
+		res.Settled = true
+		logf(cfg.Log, "%s: settled with re-scan report %s", p.label(), p.RescanHash)
+		return res
+	case "resolve":
+		return resolveDispute(ctx, cfg, p, p.Note, res)
+	}
 	if p.Action == "close" {
 		if _, err := cfg.Signer.Call(ctx, cfg.Registry, "CloseRequest", p.RequestID, p.Note); err != nil {
 			res.Errors = append(res.Errors, err.Error())
@@ -508,6 +598,20 @@ func submitOne(ctx context.Context, cfg SubmitConfig, p Plan) Result {
 			logf(cfg.Log, "%s: detail %d failed: %v", p.label(), d.Index, err)
 		}
 	}
+	if p.Dispute != "" {
+		return resolveDispute(ctx, cfg, p, "Re-scanned with scanner "+a.ScannerVersion+": see attestation "+id+".", res)
+	}
+	return res
+}
+
+func resolveDispute(ctx context.Context, cfg SubmitConfig, p Plan, note string, res Result) Result {
+	if _, err := cfg.Signer.Call(ctx, cfg.Registry, "ResolveDispute", p.Dispute, clipNote(note)); err != nil {
+		res.Errors = append(res.Errors, "resolve: "+err.Error())
+		logf(cfg.Log, "%s: resolve failed: %v", p.label(), err)
+		return res
+	}
+	res.Settled = true
+	logf(cfg.Log, "%s: closed by hand: %s", p.label(), note)
 	return res
 }
 
@@ -519,13 +623,27 @@ func validatePlan(p Plan) error {
 	if p.Dependency && (p.RequestID != "0" || p.Action != "attest") {
 		return errors.New("a dependency plan can only attest")
 	}
+	if p.Dispute != "" && (!idRe.MatchString(p.Dispute) || p.RequestID != "0" || p.Dependency) {
+		return errors.New("bad dispute plan")
+	}
+	if (p.Action == "settle" || p.Action == "resolve") && p.Dispute == "" {
+		return errors.New("settle and resolve need a dispute")
+	}
 	switch p.Action {
+	case "settle":
+		if !hex64Re.MatchString(p.RescanHash) {
+			return errors.New("bad re-scan hash")
+		}
+	case "resolve":
+		if p.Note == "" || len(p.Note) > maxNoteLen {
+			return errors.New("bad note")
+		}
 	case "close":
 		if len(p.Note) > maxNoteLen {
 			return errors.New("note too long")
 		}
 	case "attest":
-		if p.Attest == nil || !uriRe.MatchString(p.Attest.ReportURI) || p.Attest.API < 1 || p.Attest.API > 2 {
+		if p.Attest == nil || !uriRe.MatchString(p.Attest.ReportURI) || p.Attest.API < 1 || p.Attest.API > 3 {
 			return errors.New("bad attest arguments")
 		}
 		if p.Attest.Deps != "" {
@@ -544,6 +662,10 @@ func validatePlan(p Plan) error {
 // planOrder runs requests in ID order, then dependencies (dep-N.json).
 func planOrder(file string) int {
 	name := strings.TrimSuffix(filepath.Base(file), ".json")
+	if d, ok := strings.CutPrefix(name, "disp-"); ok {
+		n, _ := strconv.Atoi(d)
+		return 1<<39 + n
+	}
 	if d, ok := strings.CutPrefix(name, "dep-"); ok {
 		n, _ := strconv.Atoi(d)
 		return 1<<40 + n

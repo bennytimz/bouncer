@@ -73,7 +73,7 @@ func ByAuthor(addr address) []string {
 // Policy is an integration policy for Check. No policy accepts a red
 // verdict: a PROVEN Critical or High finding fails every policy, and there
 // is no option to allow it. The zero value is the most conservative: no
-// PROVEN findings at all, no open disputes, any score.
+// PROVEN findings at all, not disputed, any score.
 type Policy struct {
 	MinScore int
 	// AllowProvenMedium permits PROVEN medium findings (which do not make
@@ -81,25 +81,27 @@ type Policy struct {
 	AllowProvenMedium bool
 	// RequireVerifiedDeps forbids at-risk and unverified dependencies.
 	RequireVerifiedDeps bool
-	AllowOpenDisputes   bool
+	// AllowDisputed accepts a latest attestation that a re-scan disputed
+	// (an upheld dispute). An open dispute alone never fails a policy.
+	AllowDisputed bool
 }
 
 // Strict: score 90 or more, no PROVEN findings, every dependency verified,
-// no open disputes.
+// latest attestation not disputed.
 func Strict() Policy {
 	return Policy{MinScore: 90, RequireVerifiedDeps: true}
 }
 
 // Standard: score 75 or more and no PROVEN Critical or High finding.
-// Open disputes are tolerated.
+// A disputed attestation is tolerated.
 func Standard() Policy {
-	return Policy{MinScore: 75, AllowProvenMedium: true, AllowOpenDisputes: true}
+	return Policy{MinScore: 75, AllowProvenMedium: true, AllowDisputed: true}
 }
 
 // Custom starts a policy at minScore that is otherwise as strict as the
 // zero value; loosen it with the With methods:
 //
-//	bouncer.Custom(60).WithProvenMedium().WithOpenDisputes()
+//	bouncer.Custom(60).WithProvenMedium().WithDisputed()
 //
 // Other realms must build policies this way: the VM refuses to allocate a
 // Bouncer type in a foreign realm, so a bouncer.Policy{...} literal written
@@ -112,8 +114,8 @@ func (p Policy) WithProvenMedium() Policy { p.AllowProvenMedium = true; return p
 // WithVerifiedDeps requires every dependency to be verified.
 func (p Policy) WithVerifiedDeps() Policy { p.RequireVerifiedDeps = true; return p }
 
-// WithOpenDisputes allows open disputes.
-func (p Policy) WithOpenDisputes() Policy { p.AllowOpenDisputes = true; return p }
+// WithDisputed allows an attestation whose dispute was upheld.
+func (p Policy) WithDisputed() Policy { p.AllowDisputed = true; return p }
 
 // Check reports whether the latest attestation of pkgpath satisfies p.
 // An unattested package never passes.
@@ -122,7 +124,7 @@ func Check(pkgpath string, p Policy) bool {
 	if !ok || !allows(p, a.Score, a.Findings, a.Deps) {
 		return false
 	}
-	if !p.AllowOpenDisputes && hasOpenDispute(pkgpath, "") {
+	if !p.AllowDisputed && a.Disputed {
 		return false
 	}
 	return true

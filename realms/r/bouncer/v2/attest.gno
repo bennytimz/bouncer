@@ -47,6 +47,9 @@ type Attestation struct {
 	Attester       address
 	Height         int64
 	Time           int64 // unix seconds, block time
+	// Disputed is set when a dispute against this attestation was upheld:
+	// an attester's re-scan produced a different report.
+	Disputed bool
 }
 
 // AuthorReply is an author's response to a Passport.

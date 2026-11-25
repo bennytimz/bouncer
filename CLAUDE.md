@@ -48,7 +48,7 @@ All passed the approver and are live (checked with `vm/qrender` / `vm/qeval`). S
 | `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v2` | **live** (passed 16:59Z) |
 
 Training Grounds (`bouncer/grounds`, `/b01`, `/b05`): submitted by Benny 2026-11-25, **inert** (waiting for the approver) at 01:40 UTC.
-Registry deploy: **`bouncer/v2`** (policies + dependency trust, code at `2dabb23`): submitted by Benny 2026-11-25 (tx `1v1/g4YE…`), waiting for the approver. **Not resubmitted**: the full flow is tested on it as-is. Wanted posters, B04/B08/B10 guidance and everything newer ship in the final registry deploy, **`bouncer/v3` on Dec 12**. v2 accepts B04/B08/B10 findings (rule IDs are checked by form only; `docs/registry-v2.md`).
+Registry deploy: **`bouncer/v2`** (policies + dependency trust, code at `2dabb23`): **live** (checked 2026-11-25 ~22:30 UTC: `APIVersion()` = 2, admin = Benny, no requests; the bot is **not yet an attester**). Training Grounds still not rendering (not live) at that check. **Not resubmitted**: the full flow is tested on it as-is. Wanted posters, B04/B08/B10 guidance and everything newer ship in the final registry deploy, **`bouncer/v3` on Dec 12**. v2 accepts B04/B08/B10 findings (rule IDs are checked by form only; `docs/registry-v2.md`).
 
 ### Bot
 - Address: `g1ed4syrr7g54yks8lv36ayluwt56c4ds6rv59m6` (key `bouncer-bot`, Benny's keybase), 100 GNOT on testnet.
@@ -73,6 +73,7 @@ Registry deploy: **`bouncer/v2`** (policies + dependency trust, code at `2dabb23
 - Proofs stay on stock `gno test`, which runs every package `init` with an empty caller (`gnovm/pkg/test/imports.go:213`), so a deployer recorded in `init` shows as an empty address. The Passport shows evidence as a diff (changed lines + their table header, `...` for left-out lines); the report keeps the raw output plus `test_environment` explaining this. No gnovm patch; gnodev setup proofs only after Dec 12, if there is time.
 - B03 flags a callback only if it is handed a non-scalar (something to write through or act with); `func()` or `func(string) bool` callbacks are not flagged, though the guide is stricter. Interface parameters are not flagged (storage-dependent).
 - **No policy accepts a red verdict** (from `bouncer/v2`): any PROVEN Critical or High fails every policy, with no option to allow it. `Standard()` = score ≥ 75 and no PROVEN Critical or High; `Strict()` = score ≥ 90, no PROVEN findings, every dependency verified, no open disputes; `Custom(n)` + `WithProvenMedium/WithVerifiedDeps/WithOpenDisputes`. One `allows()` in the realm; the Go copy (`internal/score`) is checked against it by `TestMatchesRealm` for every policy. The gate and the lending realm use `Standard()`.
+- **Disputes (from `bouncer/v3`, decided 2026-11-25):** filing costs a refundable 1 GNOT deposit (direct `maketx call -send 1000000ugnot`). An open dispute changes no policy; it shows on the Passport and queues a re-scan (`OpenDisputesText`, registry API 3). The bot settles (`SettleDispute`) only under the disputed attestation's exact source / rule set / scanner version / toolchain: different report hash = upheld (attestation `Disputed`, refund; `Strict()` and bare `Custom` refuse it, `Standard()` allows it), same hash = rejected (deposit kept). Under newer conditions the bot attests afresh and `ResolveDispute`s (refund, nothing marked). Policy option renamed `WithDisputed()` / `AllowDisputed`. Infra retries are left out of the hashed report so re-scans are byte-identical.
 - Concurrent gno processes contend for the module-cache lock ("modcache already locked" → `[setup failed]` on a cached dep); treat it as infra and retry after a pause (`docs/verification.md`).
 - Attestations record scanner version `0.1.0+prove.<fingerprint>`. The bot closes a request as Unchanged only when source hash, rule-set hash and that version all match (`LatestHashes` gives all three from the next registry deploy; `bouncer/v1` gives two, so it always re-attests).
 
@@ -82,12 +83,12 @@ Registry deploy: **`bouncer/v2`** (policies + dependency trust, code at `2dabb23
 - The repo is private, so report links and Actions minutes are limited until it goes public.
 
 ### Next steps
-**Benny (when `bouncer/v2` passes the approver):** `bash scripts/add-attester.sh g1ed4syrr7g54yks8lv36ayluwt56c4ds6rv59m6`, then the 3 scan requests on the v2 Noticeboard: vault/v2, vault/v1, `bouncer/v2` itself (Claude runs the bot after each; runbook `docs/registry-v2.md`).
+**Benny (`bouncer/v2` is live):** `bash scripts/add-attester.sh g1ed4syrr7g54yks8lv36ayluwt56c4ds6rv59m6`, then the 3 scan requests on the v2 Noticeboard: vault/v2, vault/v1, `bouncer/v2` itself (Claude runs the bot after each; runbook `docs/registry-v2.md`).
 
 **Claude's queue (from 2026-11-25):**
 1. ✅ v2 rule-ID check: the live v2 (code at `2dabb23`) accepts B04/B08/B10 findings; no bot filter needed (`docs/registry-v2.md`).
 2. ✅ README line on the 328-package examples scan.
-3. ✅ Security review (`docs/security-review.md`, `d0fc610`). **Open decision for Benny:** anyone can make `Strict()` fail with a free dispute (options in the doc).
+3. ✅ Security review (`docs/security-review.md`, `d0fc610`). Dispute griefing fixed by the dispute redesign (below).
 4. ⏳ Mainnet census: `bouncer census` (`internal/census`, `cmd/bouncer/census.go`), realm `PublishCensus` + `:census` page + Noticeboard line (ships in v3), `scripts/publish-census.sh`. Code and tests committed. **First run done (2026-11-25):** only 54 mainnet realms had any successful call in the 30 days, so all 54 were scanned (342 files). 5 realms flagged, all orange "review", none PROVEN: B03 in 4 realms (7 findings), B05 in 1; mean score 97.8. **Unchecked:** these may be false alarms, and NOT REPRODUCED isn't explained yet. Per-realm results in `census-private/results.json` (gitignored, names realms: never commit or publish). Next: check each finding by hand (fix the rules if they're false alarms), rerun, then write `docs/census.md` (aggregate only) and a README line.
 5. Page polish for the demo (Noticeboard, Passport, Wanted). Started: rendered the pages with real vault/v1 proof details; no changes yet. Seen so far: the Noticeboard shows avl/v0 next to the demo vaults under "Recent Passports".
 Then: demo video and DoraHacks description (README links must work: repo public, v2 and lending live).

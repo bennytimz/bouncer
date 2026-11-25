@@ -72,19 +72,25 @@ attestation, and so the bot's gas spend, grow with them.
 `RequestScan`, `CancelRequest`, `CloseRequest` and `Attest`.
 Test: `TestAttestClosesOnlyItsOwnRequests`.
 
-### 3. Anyone can make `Strict()` fail for any package (open: design decision)
+### 3. Anyone could make `Strict()` fail for any package (fixed in v3, by design change)
 
-`Strict()` and a bare `Custom(n)` require no open disputes, and filing a
-dispute is free and needs no evidence beyond a report hash that differs
-from the attested one. So anyone can flip `Check(pkg, Strict())` to false
-for any package until an attester resolves the dispute, and can file again
-from a new address afterwards. `Standard()` is not affected (it allows
-open disputes), and that is what the lending demo and the gate use.
+`Strict()` and a bare `Custom(n)` used to require no open disputes, and
+filing one was free. So anyone could flip `Check(pkg, Strict())` to false
+for any package until an attester resolved it, then file again from a new
+address.
 
-Options: (a) keep it: a dispute is meant to block Strict, and attesters
-resolve them; (b) a dispute counts against `Check` only after an attester
-accepts it for review; (c) a dispute needs a refundable deposit. **Not
-changed: Benny decides.**
+**Fix (Benny's decision, 2026-11-25):** an open dispute changes no policy by
+itself. It shows on the Passport and queues a re-scan. Filing costs a
+refundable 1 GNOT deposit (direct `maketx call` only: `IsUserCall()` +
+`OriginSend`, the B05-safe pattern). The bot re-scans under the disputed
+attestation's exact conditions and calls `SettleDispute` with the re-scan's
+report hash: a different hash upholds it (the attestation is marked
+`Disputed`, which `Strict()` refuses, and the deposit is refunded); the same
+hash rejects it (deposit kept). Reports are deterministic (checked by
+proving three packages twice; infrastructure retries are now left out of
+the hashed report). Griefing now costs 1 GNOT per attempt and cannot change
+any policy. Forfeited deposits stay in the realm; there is no withdraw.
+Tests: `TestDispute`, `TestDisputeBookkeeping`, `TestPrepareAndSubmitDisputes`.
 
 ### 4. Request spam costs the bot gas (accepted, bounded)
 

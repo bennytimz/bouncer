@@ -60,7 +60,7 @@ Gno testnet (onyx-1, which may need `gno_connect` with
 - Verdict for a policy: `gno_eval` with `path` = registry and
   `expr` = `Check("<pkgpath>", Standard())` (score ≥ 75, no PROVEN Critical
   or High) or `Strict()` (score ≥ 90, no PROVEN findings, every dependency
-  verified, no open disputes). No policy accepts a red verdict.
+  verified, attestation not disputed). No policy accepts a red verdict.
 - Score: `expr` = `Score("<pkgpath>")` returns `(score, attested)`.
 - The Passport (findings, fixes, exploit evidence, version history):
   `gno_render` with `realm` = registry and `path` = `:realm/<pkgpath>`.

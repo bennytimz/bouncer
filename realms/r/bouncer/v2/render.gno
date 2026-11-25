@@ -117,6 +117,9 @@ func renderPassport(pkgpath string) string {
 
 	b.WriteString("## " + strconv.Itoa(a.Score) + " / 100 · Grade " + a.Grade + " · " + verdictText(a.Verdict) + "\n\n")
 	b.WriteString(Badge(pkgpath) + "\n\n")
+	if a.Disputed {
+		b.WriteString("> ⚠️ **Disputed.** A re-scan produced a different report from this attestation. Policies that do not allow disputed attestations (such as `Strict()`) refuse it until it is attested again.\n\n")
+	}
 	b.WriteString("_" + Disclaimer + "_\n\n")
 	if successor := latestSuccessor(rec); successor != "" {
 		b.WriteString("The author points to a newer version: " + passportLink(successor) + "\n\n")
@@ -168,11 +171,17 @@ func renderPassport(pkgpath string) string {
 		if total > len(ds) {
 			b.WriteString(" The newest " + strconv.Itoa(len(ds)) + " are shown.")
 		}
+		b.WriteString(" An open dispute asks for a re-scan and changes no score or policy by itself; it is upheld only if the re-scan's report differs from the attested one.")
 		b.WriteString("\n\n| Filer | Report | Note | Status |\n| --- | --- | --- | --- |\n")
 		for _, d := range ds {
-			status := "open"
-			if d.Resolved {
-				status = "resolved: " + sanitize.TableCell(d.Resolution)
+			status := "⏳ open: waiting for a re-scan"
+			switch d.Status {
+			case DisputeUpheld:
+				status = "⚠️ upheld: " + sanitize.TableCell(d.Resolution)
+			case DisputeRejected:
+				status = "rejected: " + sanitize.TableCell(d.Resolution)
+			case DisputeClosed:
+				status = "closed: " + sanitize.TableCell(d.Resolution)
 			}
 			b.WriteString("| " + sanitize.InlineCode(d.Filer.String()) + " | " + sanitize.InlineCode(d.ReportHash[:12]) + " | " + sanitize.TableCell(d.Note) + " | " + status + " |\n")
 		}

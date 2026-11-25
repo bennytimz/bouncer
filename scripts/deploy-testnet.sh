@@ -10,7 +10,7 @@ REMOTE=${REMOTE:-https://rpc.onyx.testnets.gno.land:443}
 CHAIN=onyx-1
 cd "$(dirname "$0")/.."
 
-# dir pkgpath max-deposit
+# dir pkgpath max-deposit [needs: a package that must be live first]
 PKGS=(
   "realms/p/bouncer/badge/v0 gno.land/p/$ADDR/bouncer/badge/v0 2000000ugnot"
   "realms/r/bouncer/v2 gno.land/r/$ADDR/bouncer/v2 20000000ugnot"
@@ -19,11 +19,19 @@ PKGS=(
   "realms/r/bouncer/grounds/b01 gno.land/r/$ADDR/bouncer/grounds/b01 5000000ugnot"
   "realms/r/bouncer/grounds/b05 gno.land/r/$ADDR/bouncer/grounds/b05 5000000ugnot"
   "realms/r/bouncer/grounds gno.land/r/$ADDR/bouncer/grounds 5000000ugnot"
+  "demo/lending/v1 gno.land/r/$ADDR/lending/v1 5000000ugnot gno.land/r/$ADDR/bouncer/v2"
 )
 
 for p in "${PKGS[@]}"; do
-  read -r dir path deposit <<<"$p"
+  read -r dir path deposit needs <<<"$p"
   status=$(gnokey query vm/qpkgmeta_json -data "$path" -remote "$REMOTE" 2>/dev/null | grep -o '"status":"[a-z]*"' | cut -d'"' -f4 || true)
+  if [ -n "${needs:-}" ] && [ "$status" != "live" ] && [ "$status" != "inert" ]; then
+    nstatus=$(gnokey query vm/qpkgmeta_json -data "$needs" -remote "$REMOTE" 2>/dev/null | grep -o '"status":"[a-z]*"' | cut -d'"' -f4 || true)
+    if [ "$nstatus" != "live" ]; then
+      echo "== $path needs $needs live (it is ${nstatus:-absent}); run this script again later"
+      continue
+    fi
+  fi
   if [ "$status" = "live" ] || [ "$status" = "inert" ]; then
     # A parked (inert) path is waiting for the approver. Resubmitting would
     # replace the parked code and restart review, so it is never automatic.

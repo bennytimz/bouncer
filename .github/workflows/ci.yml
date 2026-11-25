@@ -105,6 +105,7 @@ jobs:
             realms/p/bouncer/badge/v0
             realms/r/bouncer/grounds
             demo/vault/v2
+            demo/lending/v1
 
       - name: Gate the vulnerable demo vault (must fail)
         id: vault-v1

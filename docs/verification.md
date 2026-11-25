@@ -221,3 +221,16 @@ Both grounds are also scanned (one finding each: B01, B05) and PROVEN by `bounce
 - [x] `Check()` can be called cross-realm under crossing rules (gnodev, `lending` realm). Policies come from constructors, not literals.
 - [ ] A scheduled GitHub Action run is fast enough
 - [ ] The name "Bouncer" isn't taken in awesome-gno or on DoraHacks
+
+## Lending realm and policies on a real chain (2026-11-25, gnodev on the onyx tree)
+
+`gnodev local -root ~/src/gno-onyx` with the badge, `bouncer/v2`, `vault/v1`, `vault/v2` and `lending/v1`. Deployer and signer: gnodev's `test1` key, which becomes the registry admin (first attester) and the lending owner.
+
+| Step | Result |
+| --- | --- |
+| `Attest` vault/v1 (`B01,high,PROVEN`, dep avl) and vault/v2 (clean, dep avl) | OK |
+| `Check(v1, Standard())` / `Check(v2, Standard())` / `Check(v2, Strict())` | false / true / false (avl unverified) |
+| `lending.Integrate(vault/v1)` | refused: "did not pass Bouncer's Standard policy: 73 / C, 🔴 not recommended for integration" (73 = 75 − 2 for the unverified avl) |
+| `lending.Integrate(vault/v2)` | OK; `Accepted()` lists it |
+| `Attest` `gno.land/p/nt/avl/v0` (clean) | OK; `Check(v2, Strict())` now **true**, v2 scores 100 |
+| `lending` Render on gnoweb | accepted table with live status, badge as `<img src="data:image/svg+xml;base64,…">`, Integrate form |

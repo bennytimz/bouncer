@@ -17,7 +17,8 @@ attested again on v2.
 | 3 | Claude | Switch `REGISTRY` and `DEPENDENCY_ROOTS` in `bot.yml`, the CLI's `defaultRegistry` and the action's default `registry` to `bouncer/v2`; push |
 | 4 | Claude | Run the bot by hand with **dependencies** checked: attests badge, avl, cford32, markdown/sanitize, seqid (skips unchanged ones) |
 | 5 | Benny | `RequestScan` vault/v2 on the v2 Noticeboard; Claude runs the bot; then the same for vault/v1, then for `bouncer/v2` itself (self-scan, §4 item 7) |
-| 6 | Claude | Check on chain: `Check(vault/v1, Standard())` false, `Check(vault/v2, Strict())` true, v2 Passport dependencies all 🟢 |
+| 6 | Benny | `bash scripts/deploy-testnet.sh` again once `bouncer/v2` is live: deploys `lending/v1` (skipped until then) |
+| 7 | Claude | Check on chain: `Check(vault/v1, Standard())` false, `Check(vault/v2, Strict())` true, v2 Passport dependencies all 🟢; then the owner key calls `Integrate` on `lending/v1` for v1 (refused) and v2 (accepted) |
 
 The bot is funded with 100 testnet GNOT; each Attest or AddDetail costs a
 1 GNOT gas fee at most (`-gas-fee 1000000ugnot`).

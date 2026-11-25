@@ -3,6 +3,8 @@ package prove
 import (
 	"bytes"
 	"context"
+	"flag"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -89,18 +91,31 @@ func proveDir(t *testing.T, dir string) report.ProveReport {
 	return rep
 }
 
+var updateReadme = flag.Bool("update-readme", false, "rewrite the corpus table in README.md")
+
 // Every finding in every vulnerable corpus fixture, including the unseen
-// ones written after the generators, must be PROVEN with evidence.
+// ones written after the generators, must be PROVEN with evidence, and safe
+// fixtures must have no findings. The results are the README's corpus
+// table: README.md must match this run (-update-readme rewrites it).
 func TestCorpusProven(t *testing.T) {
 	requireGno(t)
 	dirs, _ := filepath.Glob("../../corpus/*/*")
+	var rows []string
 	for _, dir := range dirs {
-		if fi, err := os.Stat(dir); err != nil || !fi.IsDir() || filepath.Base(dir) == "safe" {
+		if fi, err := os.Stat(dir); err != nil || !fi.IsDir() {
 			continue
 		}
 		name := filepath.ToSlash(strings.TrimPrefix(dir, "../../"))
+		safe := filepath.Base(dir) == "safe"
 		t.Run(name, func(t *testing.T) {
 			rep := proveDir(t, dir)
+			if safe {
+				if len(rep.Findings) != 0 {
+					t.Fatalf("safe fixture has %d findings", len(rep.Findings))
+				}
+				rows = append(rows, fmt.Sprintf("| `%s` | %s | — | no findings |", name, strings.ToUpper(filepath.Base(filepath.Dir(dir)))))
+				return
+			}
 			if len(rep.Findings) == 0 {
 				t.Fatal("no findings")
 			}
@@ -113,9 +128,47 @@ func TestCorpusProven(t *testing.T) {
 				if p.AttackerSource == "" || p.Before == "" || p.After == "" {
 					t.Errorf("%s %s:%d: PROVEN without full evidence", f.Rule, f.File, f.Line)
 				}
+				how := "PROVEN"
+				if p.Setup != "" {
+					how += " (after an honest-user setup)"
+				}
+				rows = append(rows, fmt.Sprintf("| `%s` | %s | `%s:%d` | %s |", name, f.Rule, f.File, f.Line, how))
 			}
 		})
 	}
+	if t.Failed() {
+		return
+	}
+	table := "| Fixture | Rule | Finding | Result |\n| --- | --- | --- | --- |\n" + strings.Join(rows, "\n") + "\n"
+	checkReadmeTable(t, "corpus", table)
+}
+
+// checkReadmeTable requires the README section between
+// <!-- name:start --> and <!-- name:end --> to be body, or rewrites it.
+func checkReadmeTable(t *testing.T, name, body string) {
+	t.Helper()
+	const readme = "../../README.md"
+	b, err := os.ReadFile(readme)
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, end := "<!-- "+name+":start -->\n", "<!-- "+name+":end -->"
+	i, j := bytes.Index(b, []byte(start)), bytes.Index(b, []byte(end))
+	if i < 0 || j < i {
+		t.Fatalf("README.md has no %s section", name)
+	}
+	got := string(b[i+len(start) : j])
+	if got == body {
+		return
+	}
+	if *updateReadme {
+		out := string(b[:i+len(start)]) + body + string(b[j:])
+		if err := os.WriteFile(readme, []byte(out), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	t.Errorf("README.md %s table is stale; run go test ./internal/prove -run TestCorpusProven -update-readme\nwant:\n%s", name, body)
 }
 
 func TestProveDeterministic(t *testing.T) {

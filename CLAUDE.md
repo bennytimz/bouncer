@@ -11,7 +11,7 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 
 ---
 
-## Status (keep this current; last updated 2026-11-25 01:24 UTC)
+## Status (keep this current; last updated 2026-11-25 01:33 UTC)
 
 ### Done (all on `main`)
 - **Scanner** (`bouncer scan`): loader, B01 and B05, corpus check against `expected.json`, self-scan test.
@@ -27,6 +27,7 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 - **B03 rule + generator** (§3C, §5.3): flags an exported realm function that calls a callback parameter whose signature names no realm-declared type and hands it a reference (map, slice, pointer, `any`, `realm`, ...). The generator writes an extra `/p/` package (`gno.land/p/bouncer/hook`) whose top-level `Hook` matches the signature and writes through what it is handed; a `/p/` function runs as the calling realm, while a closure or another realm's function hits readonly taint (spike filetests in `corpus/b03/vulnerable`). Corpus `vulnerable`, `safe`, `unseen` all PROVEN. Methods are not attacked yet.
 - **CI gate** (`bouncer gate`, `internal/gate`, `.github/actions/bouncer`): scan + prove + the §8 formula (`internal/score`, checked against the realm's own `ScoreFor` by `TestMatchesRealm`) + a policy; exit 0 pass / 1 fail / 2 error; Markdown job summary with the evidence diff and exploit; `-deps` asks the registry's `DepStatus` (API 2). The `gate` job in `ci.yml` runs the action on our own packages (must pass) and on vault/v1 (must fail).
 - **Agent skill** (`skills/bouncer/SKILL.md`): label rules, `bouncer scan|prove|gate`, fix loop, integration checks through gnomcp (`gno_eval` `Check(...)`/`Score(...)`, `gno_render` `:realm/<pkgpath>`, `gno_read full=true` + local gate); the `Check`/`Score` expressions were verified on testnet via `vm/qeval`. gnomcp has no built-in onyx profile (`gno_connect` with the gnoweb URL).
+- **README**: what it does, live testnet links (registry `bouncer/v2`; resolve once it is live), the journey, labels, rules, formula, policies, CLI / Action / Gno / agent usage, and the corpus results table, which `TestCorpusProven` generates from its prover run (CI fails if stale; `-update-readme` rewrites it).
 - **Lending demo realm** (`demo/lending/v1`): owner-only `Integrate(vault)` behind `bouncer.Check(vault, bouncer.Standard())`, refusal names the live score and verdict; Render re-checks accepted vaults. Refusal paths in `gno test`; the full accept/refuse flow and `Strict()` flipping once avl is attested verified on gnodev (`docs/verification.md`). Gated in CI. Deploys after `bouncer/v2` is live (`deploy-testnet.sh` skips it until then).
 - **Core packages attested from real scans:** `bouncer bot prepare -deps-of <roots>` (bot workflow input `dependencies`) walks the roots' on-chain import trees and attests every dependency like a request (roots excluded, unchanged ones skipped). Dry run on testnet: badge/v0, avl, cford32, markdown/sanitize, seqid, all clean. Most rules target realms, so for a `/p/` package "Verified" mostly means no B01 finding.
 - **Dependency trust** (registry API 2, in `bouncer/v2`): the bot walks the on-chain import tree and sends `d,`/`i,` entries; the realm computes Verified / At risk / Unverified live from its own attestations, so scores, badges and `Check()` follow later attestations; the Passport lists the tree as a table (spec asks for an inline SVG: not yet). The bot detects `APIVersion()`; on `bouncer/v1` it still sends 0/0/0.
@@ -43,7 +44,7 @@ All passed the approver and are live (checked with `vm/qrender` / `vm/qeval`). S
 | `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v2` | **live** (passed 16:59Z) |
 
 Training Grounds (`bouncer/grounds`, `/b01`, `/b05`): submitted by Benny 2026-11-25, **inert** (waiting for the approver) at 01:40 UTC.
-Next registry deploy: **`bouncer/v2`** (policies + dependency trust). Final registry deploy: **Dec 12**, at the next free `/vN`.
+Next registry deploy: **`bouncer/v2`** (policies + dependency trust): submitted by Benny 2026-11-25 (tx `1v1/g4YE…`), waiting for the approver. Final registry deploy: **Dec 12**, at the next free `/vN`.
 
 ### Bot
 - Address: `g1ed4syrr7g54yks8lv36ayluwt56c4ds6rv59m6` (key `bouncer-bot`, Benny's keybase), 100 GNOT on testnet.
@@ -78,7 +79,7 @@ Next registry deploy: **`bouncer/v2`** (policies + dependency trust). Final regi
 
 ### Next features (in order)
 1. Deploy `bouncer/v2` and run the runbook (`docs/registry-v2.md`).
-2. README with the CI-generated corpus results table (not written yet).
+2. Demo video and DoraHacks description (README links must work: repo public, v2 and lending live).
 
 ---
 
@@ -112,7 +113,7 @@ Next registry deploy: **`bouncer/v2`** (policies + dependency trust). Final regi
 - [ ] Live deployment on the Gno.land **testnet** (Onyx, `onyx-1`), with deployment links
 - [ ] Public GitHub repo
 - [ ] Real Gno component (our realms and packages)
-- [ ] README: what it does and how to use it
+- [x] README: what it does and how to use it (links go live with `bouncer/v2` and `lending/v1`)
 - [ ] **Demo video with a voice-over.** Smooth female voice. Never silent.
 - [ ] Short project description for DoraHacks
 - [ ] **No "Gno" prefix** in the project name or branding, and nothing implying an official Gno.land connection. "Bouncer" is fine.

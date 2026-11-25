@@ -177,7 +177,20 @@ func TestPassportFindings(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(page, "<gno-columns-sep />"))
 	uassert.True(t, strings.Contains(page, "| bouncer-probe | 5 |"))
 	// The exploit cannot break out of its code block.
-	uassert.True(t, strings.Contains(page, "````go\n"+exploit+"\n```\n# injected\n````"), page)
+	// The exploit sits in a collapsed alert (a blockquote): every line is
+	// quoted, and the injected fence stays inside the widened code fence.
+	quoted := ""
+	for _, line := range strings.Split("````go\n"+exploit+"\n```\n# injected\n````", "\n") {
+		if line == "" {
+			quoted += ">\n"
+		} else {
+			quoted += "> " + line + "\n"
+		}
+	}
+	uassert.True(t, strings.Contains(page, quoted), page)
+	uassert.True(t, strings.Contains(page, "> [!NOTE]- The attacker realm ("))
+	uassert.True(t, strings.Contains(page, "> [!CAUTION] Not recommended for integration"))
+	uassert.True(t, strings.Contains(page, "**Do not integrate this version.**"))
 	uassert.False(t, strings.Contains(page, "](javascript:"), page)
 	// Labels explained without claiming safety.
 	uassert.True(t, strings.Contains(page, "**Not reproduced.** Bouncer's generated exploit did not land. This stays a warning: it is not evidence that the code is safe."))

@@ -93,10 +93,11 @@ func finishRequest(id uint64, status, note string) {
 	chain.Emit("ScanRequestFinished", "id", requestKey(id), "pkgpath", rq.r.PkgPath, "status", status)
 }
 
-// closeRequestsFor marks every open request for pkgpath as attested. It
+// closeRequestsFor marks every open request for pkgpath as attested and
+// returns how many there were. It
 // reads only pkgpath's own open requests: open requests for other packages,
 // which anyone can create, must not make Attest more expensive.
-func closeRequestsFor(pkgpath string) {
+func closeRequestsFor(pkgpath string) int {
 	var ids []uint64
 	if v := openByPkg.Get(pkgpath); v != nil {
 		v.(*avl.Tree).Iterate("", "", func(k string, _ any) bool {
@@ -107,6 +108,7 @@ func closeRequestsFor(pkgpath string) {
 	for _, id := range ids {
 		finishRequest(id, "attested", "")
 	}
+	return len(ids)
 }
 
 // setIn sets key in the subtree of index stored under group.

@@ -117,6 +117,7 @@ func renderPassport(pkgpath string) string {
 
 	b.WriteString("## " + strconv.Itoa(a.Score) + " / 100 · Grade " + a.Grade + " · " + verdictText(a.Verdict) + "\n\n")
 	b.WriteString(Badge(pkgpath) + "\n\n")
+	b.WriteString(verdictAlert(a))
 	if a.Disputed {
 		b.WriteString("> ⚠️ **Disputed.** A re-scan produced a different report from this attestation. Policies that do not allow disputed attestations (such as `Strict()`) refuse it until it is attested again.\n\n")
 	}
@@ -207,6 +208,64 @@ func renderPassport(pkgpath string) string {
 	return b.String()
 }
 
+// alert renders a gnoweb alert block: kind is NOTE, TIP, SUCCESS, WARNING,
+// CAUTION...; fold "-" renders it collapsed. title and body are trusted
+// Markdown built here (user text in them must already be sanitized).
+func alert(kind, fold, title, body string) string {
+	var b strings.Builder
+	b.WriteString("> [!" + kind + "]" + fold + " " + title + "\n>\n")
+	for _, line := range strings.Split(strings.TrimRight(body, "\n"), "\n") {
+		if line == "" {
+			b.WriteString(">\n")
+		} else {
+			b.WriteString("> " + line + "\n")
+		}
+	}
+	return b.String() + "\n"
+}
+
+// verdictAlert is the Passport's summary: what was found, in a sentence,
+// and what an integrator should do.
+func verdictAlert(a Attestation) string {
+	proven, warnings := 0, 0
+	var first Finding
+	for _, f := range a.Findings {
+		if f.Label == LabelProven {
+			if proven == 0 {
+				first = f
+			}
+			proven++
+		} else {
+			warnings++
+		}
+	}
+	count := func(n int, one, many string) string {
+		if n == 1 {
+			return "1 " + one
+		}
+		return strconv.Itoa(n) + " " + many
+	}
+	switch a.Verdict {
+	case VerdictNotRecommended:
+		body := "Bouncer ran a working exploit against this exact source: " + first.Rule + " (" + first.Severity + ") at " + sanitize.InlineCode(location(first)) + ". " +
+			count(proven, "finding is", "findings are") + " PROVEN"
+		if warnings > 0 {
+			body += ", " + count(warnings, "more is a warning", "more are warnings")
+		}
+		body += ".\n\n**Do not integrate this version.** Every Bouncer policy refuses it. The fix for each finding is below."
+		return alert("CAUTION", "", "Not recommended for integration", body)
+	case VerdictReview:
+		return alert("WARNING", "", "Review before integration",
+			count(warnings, "Critical or High warning", "warnings")+" matched a known bug pattern, but Bouncer has no working exploit for "+
+				map[bool]string{true: "it", false: "them"}[warnings == 1]+". Read each finding below before you integrate.")
+	}
+	body := "No known Critical or High issues with Bouncer's current rules."
+	if len(a.Findings) > 0 {
+		body += " " + count(len(a.Findings), "lower-severity finding is", "lower-severity findings are") + " listed below."
+	}
+	return alert("SUCCESS", "", "No known Critical or High issues", body)
+}
+
 // maxShownDisputes caps the disputes a Passport lists: anyone can file
 // one, so the page must not grow with them.
 const maxShownDisputes = 10
@@ -262,7 +321,9 @@ func renderFinding(b *strings.Builder, n int, f Finding) {
 		}
 		b.WriteString(".\n\n")
 		if f.Exploit != "" {
-			b.WriteString("Attacker realm (lines that print Bouncer's evidence markers are left out; the full report has the exact source):\n\n" + sanitize.LanguageCodeBlock("go", f.Exploit) + "\n\n")
+			lines := strconv.Itoa(strings.Count(strings.TrimRight(f.Exploit, "\n"), "\n") + 1)
+			b.WriteString(alert("NOTE", "-", "The attacker realm ("+lines+" lines)",
+				"Lines that print Bouncer's evidence markers are left out; the full report has the exact source.\n\n"+sanitize.LanguageCodeBlock("go", f.Exploit)))
 		}
 		if f.Before != "" || f.After != "" {
 			b.WriteString("Only the lines that changed are shown; `...` marks lines left out. The full report has the complete output.\n\n")

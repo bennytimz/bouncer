@@ -394,7 +394,10 @@ func TestRender(cur realm, t *testing.T) {
 	reset()
 	addBot(cur)
 	v1 := "gno.land/r/" + alice.String() + "/vault/v1"
+	testing.SetRealm(testing.NewUserRealm(alice))
+	RequestScan(cross(cur), v1)
 	attest(cur, v1, hash("c"), "B01,high,PROVEN,vault.gno,64;B05,critical,PROVEN,vault.gno,35", "")
+	attest(cur, "gno.land/p/nt/avl/v0", hash("c"), "", "") // a dependency: no request
 	attest(cur, v1, hash("d"), "B05,critical,PROVEN,vault.gno,35", "")
 	testing.SetRealm(testing.NewUserRealm(alice))
 	Reply(cross(cur), v1, "fixed [x](javascript:alert(1)) <script>alert(1)</script> | col", "gno.land/r/"+alice.String()+"/vault/v2")
@@ -403,6 +406,8 @@ func TestRender(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(home, `<gno-form exec="RequestScan">`))
 	uassert.True(t, strings.Contains(home, Disclaimer))
 	uassert.True(t, strings.Contains(home, "/bouncer/v2:realm/"+v1))
+	uassert.False(t, strings.Contains(home, "avl/v0"))                                 // dependencies stay off the recent list
+	uassert.True(t, strings.Contains(Render("realm/gno.land/p/nt/avl/v0"), "Grade A")) // but have a Passport
 
 	page := Render("realm/" + v1)
 	uassert.True(t, strings.Contains(page, "## 60 / 100 · Grade C · 🔴 Not recommended for integration"))

@@ -354,3 +354,27 @@ func TestWantedPosters(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(Render("realm/"+v1), "### 1. [B01](/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2:wanted/B01): "))
 	uassert.True(t, strings.Contains(Render(""), ":wanted)"))
 }
+
+func TestVerdictAlertVersions(cur realm, t *testing.T) {
+	reset()
+	addBot(cur)
+	base := "gno.land/r/" + alice.String() + "/vault/"
+	attest(cur, base+"v1", hash("c"), "B01,high,PROVEN,vault.gno,69", "")
+	one := Render("realm/" + base + "v1")
+	uassert.True(t, strings.Contains(one, "> [!CAUTION] Not recommended for integration"), one)
+	uassert.False(t, strings.Contains(one, "A newer version"))
+
+	attest(cur, base+"v2", hash("d"), "", "")
+	one = Render("realm/" + base + "v1")
+	uassert.True(t, strings.Contains(one, "> A newer version, [`"+base+"v2`]"), one)
+	two := Render("realm/" + base + "v2")
+	uassert.True(t, strings.Contains(two, "> [!SUCCESS] No known Critical or High issues"), two)
+	uassert.True(t, strings.Contains(two, "> **Fixed since [`"+base+"v1`]"), two)
+	uassert.True(t, strings.Contains(two, ":** B01 was PROVEN there and is gone here."), two)
+
+	// A warning that vanished is not "fixed".
+	attest(cur, base+"v3", hash("e"), "B03,critical,NOT REPRODUCED,vault.gno,9", "")
+	attest(cur, base+"v4", hash("f"), "", "")
+	four := Render("realm/" + base + "v4")
+	uassert.False(t, strings.Contains(four, "Fixed since"), four)
+}

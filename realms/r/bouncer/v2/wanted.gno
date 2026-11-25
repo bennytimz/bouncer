@@ -46,14 +46,17 @@ func renderWanted(rule string) string {
 	var b strings.Builder
 	b.WriteString("# WANTED: " + rule + "\n\n## " + g.Title + "\n\n")
 	b.WriteString("**" + g.Severity + "** · [security guide](" + guideURL + ") " + g.Guide + "\n\n")
-	b.WriteString("**What it looks like.**\n\n" + sanitize.LanguageCodeBlock("go", g.Vulnerable) + "\n\n")
 	b.WriteString("**What it means.** " + g.Meaning + "\n\n")
-	b.WriteString("**Why it is dangerous.** " + g.Danger + "\n\n")
-	b.WriteString("**The fix.** " + g.Fix + "\n\n")
+	b.WriteString(alert("CAUTION", "", "Why it is dangerous", g.Danger))
+	// Bug and fix side by side, the way a poster reads.
+	b.WriteString("<gno-columns>\n\n**The bug**\n\n" + sanitize.LanguageCodeBlock("go", g.Vulnerable) + "\n\n<gno-columns-sep />\n\n**The fix**\n\n")
 	if g.Example != "" {
 		b.WriteString(sanitize.LanguageCodeBlock("go", g.Example) + "\n\n")
+	} else {
+		b.WriteString(g.Fix + "\n\n")
 	}
-	b.WriteString("**Why it works.** " + g.Why + "\n\n")
+	b.WriteString("</gno-columns>\n\n")
+	b.WriteString(alert("TIP", "", "How to fix it", g.Fix+"\n\n**Why it works.** "+g.Why))
 	if gr, ok := groundsFor[rule]; ok {
 		b.WriteString("## Practice\n\nThe [" + rule + " Training Ground](" + groundsWebPath() + "/" + gr + ") has this bug on purpose. Break it and claim your place on the hunters board.\n\n")
 	}

@@ -74,7 +74,8 @@ func date(unix int64) string {
 
 func renderNoticeboard() string {
 	var b strings.Builder
-	b.WriteString("# Bouncer\n\n**No exploit, no claim.** Bouncer checks Gno realms against the Gno security guide, proves serious bugs with a working attacker realm, and records the verdict here.\n\n")
+	b.WriteString("# Bouncer\n\n**No exploit, no claim.** Bouncer checks Gno realms against the Gno security guide, proves serious bugs with a working attacker realm, and records the verdict here.\n\n" +
+		"**How it works:** request a scan below → the bot scans and runs an attacker realm against the code → the Passport shows each bug, its proof and its fix → the fixed `/vN` is scanned again → other realms call `Check()` and refuse what fails.\n\n")
 	b.WriteString("| Passports | Findings | PROVEN | Open requests |\n| --- | --- | --- | --- |\n")
 	b.WriteString("| " + strconv.Itoa(records.Size()) + " | " + strconv.Itoa(totalFindings) + " | " + strconv.Itoa(totalProven) + " | " + strconv.Itoa(openByRequester.Size()) + " |\n\n")
 
@@ -117,7 +118,7 @@ func renderPassport(pkgpath string) string {
 
 	b.WriteString("## " + strconv.Itoa(a.Score) + " / 100 · Grade " + a.Grade + " · " + verdictText(a.Verdict) + "\n\n")
 	b.WriteString(Badge(pkgpath) + "\n\n")
-	b.WriteString(verdictAlert(a))
+	b.WriteString(verdictAlert(a, pkgpath))
 	if a.Disputed {
 		b.WriteString("> ⚠️ **Disputed.** A re-scan produced a different report from this attestation. Policies that do not allow disputed attestations (such as `Strict()`) refuse it until it is attested again.\n\n")
 	}
@@ -226,7 +227,44 @@ func alert(kind, fold, title, body string) string {
 
 // verdictAlert is the Passport's summary: what was found, in a sentence,
 // and what an integrator should do.
-func verdictAlert(a Attestation) string {
+func verdictAlert(a Attestation, pkgpath string) string {
+	// Neighbours in the package's /vN family: the version this one fixes,
+	// and a newer one to point readers of a red Passport to.
+	var prev, newer string
+	vs := Versions(pkgpath)
+	for i, v := range vs {
+		if v != pkgpath {
+			continue
+		}
+		if i > 0 {
+			prev = vs[i-1]
+		}
+		for _, w := range vs[i+1:] {
+			h := getRecord(w).history
+			if live(h[len(h)-1]).Verdict == VerdictClear {
+				newer = w
+			}
+		}
+	}
+	resolved := ""
+	if prev != "" {
+		h := getRecord(prev).history
+		var gone []string
+		for _, part := range strings.Split(diffFindings(h[len(h)-1].Findings, a.Findings), ", ") {
+			if rule, ok := strings.CutSuffix(part, " resolved"); ok {
+				gone = append(gone, rule)
+			}
+		}
+		if len(gone) > 0 {
+			verb := " was PROVEN there and is gone here."
+			list := gone[0]
+			if len(gone) > 1 {
+				verb = " were PROVEN there and are gone here."
+				list = strings.Join(gone[:len(gone)-1], ", ") + " and " + gone[len(gone)-1]
+			}
+			resolved = "\n\n**Fixed since " + passportLink(prev) + ":** " + list + verb
+		}
+	}
 	proven, warnings := 0, 0
 	var first Finding
 	for _, f := range a.Findings {
@@ -253,16 +291,20 @@ func verdictAlert(a Attestation) string {
 			body += ", " + count(warnings, "more is a warning", "more are warnings")
 		}
 		body += ".\n\n**Do not integrate this version.** Every Bouncer policy refuses it. The fix for each finding is below."
+		if newer != "" {
+			body += "\n\nA newer version, " + passportLink(newer) + ", has no known Critical or High issues."
+		}
 		return alert("CAUTION", "", "Not recommended for integration", body)
 	case VerdictReview:
 		return alert("WARNING", "", "Review before integration",
 			count(warnings, "Critical or High warning", "warnings")+" matched a known bug pattern, but Bouncer has no working exploit for "+
-				map[bool]string{true: "it", false: "them"}[warnings == 1]+". Read each finding below before you integrate.")
+				map[bool]string{true: "it", false: "them"}[warnings == 1]+". Read each finding below before you integrate."+resolved)
 	}
-	body := "No known Critical or High issues with Bouncer's current rules."
+	body := "Bouncer's " + strconv.Itoa(len(wantedRules)) + " rules found nothing Critical or High in this exact source."
 	if len(a.Findings) > 0 {
 		body += " " + count(len(a.Findings), "lower-severity finding is", "lower-severity findings are") + " listed below."
 	}
+	body += resolved
 	return alert("SUCCESS", "", "No known Critical or High issues", body)
 }
 

@@ -48,7 +48,7 @@ All passed the approver and are live (checked with `vm/qrender` / `vm/qeval`). S
 | `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v2` | **live** (passed 16:59Z) |
 
 Training Grounds (`bouncer/grounds`, `/b01`, `/b05`): submitted by Benny 2026-11-25, **inert** (waiting for the approver) at 01:40 UTC.
-Registry deploy: **`bouncer/v2`** (policies + dependency trust, code at `2dabb23`): **live** (checked 2026-11-25 ~22:30 UTC: `APIVersion()` = 2, admin = Benny, no requests; the bot is **not yet an attester**). Training Grounds still not rendering (not live) at that check. **Not resubmitted**: the full flow is tested on it as-is. Wanted posters, B04/B08/B10 guidance and everything newer ship in the final registry deploy, **`bouncer/v3` on Dec 12**. v2 accepts B04/B08/B10 findings (rule IDs are checked by form only; `docs/registry-v2.md`).
+Registry deploy: **`bouncer/v2`** (policies + dependency trust, code at `2dabb23`): **live** (checked 2026-11-25 ~22:30 UTC: `APIVersion()` = 2, admin = Benny, no requests). **Bot is an attester on v2** (2026-11-25); the bot, CLI and gate action now default to `bouncer/v2`. Dependency pass done (Actions run 45714517178): badge/v0, avl, cford32, markdown/sanitize, seqid attested as 1 to 5, all 100 / A. Training Grounds still not rendering (not live) at that check. **Not resubmitted**: the full flow is tested on it as-is. Wanted posters, B04/B08/B10 guidance and everything newer ship in the final registry deploy, **`bouncer/v3` on Dec 12**. v2 accepts B04/B08/B10 findings (rule IDs are checked by form only; `docs/registry-v2.md`).
 
 ### Bot
 - Address: `g1ed4syrr7g54yks8lv36ayluwt56c4ds6rv59m6` (key `bouncer-bot`, Benny's keybase), 100 GNOT on testnet.
@@ -83,7 +83,7 @@ Registry deploy: **`bouncer/v2`** (policies + dependency trust, code at `2dabb23
 - The repo is private, so report links and Actions minutes are limited until it goes public.
 
 ### Next steps
-**Benny (`bouncer/v2` is live):** `bash scripts/add-attester.sh g1ed4syrr7g54yks8lv36ayluwt56c4ds6rv59m6`, then the 3 scan requests on the v2 Noticeboard: vault/v2, vault/v1, `bouncer/v2` itself (Claude runs the bot after each; runbook `docs/registry-v2.md`).
+**Benny (`bouncer/v2` is live, bot is an attester):** the 3 scan requests on the v2 Noticeboard: vault/v2, vault/v1, `bouncer/v2` itself (Claude runs the bot after each; runbook `docs/registry-v2.md`).
 
 **Claude's queue (from 2026-11-25):**
 1. ✅ v2 rule-ID check: the live v2 (code at `2dabb23`) accepts B04/B08/B10 findings; no bot filter needed (`docs/registry-v2.md`).

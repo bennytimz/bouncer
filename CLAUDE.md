@@ -11,7 +11,7 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 
 ---
 
-## Status (keep this current; last updated 2026-11-25 03:00 UTC)
+## Status (keep this current; last updated 2026-11-25 evening)
 
 ### Done (all on `main`)
 - **Scanner** (`bouncer scan`): loader, B01 and B05, corpus check against `expected.json`, self-scan test.
@@ -89,8 +89,8 @@ Registry deploy: **`bouncer/v2`** (policies + dependency trust, code at `2dabb23
 1. ✅ v2 rule-ID check: the live v2 (code at `2dabb23`) accepts B04/B08/B10 findings; no bot filter needed (`docs/registry-v2.md`).
 2. ✅ README line on the 328-package examples scan.
 3. ✅ Security review (`docs/security-review.md`, `d0fc610`). Dispute griefing fixed by the dispute redesign (below).
-4. ⏳ Mainnet census: `bouncer census` (`internal/census`, `cmd/bouncer/census.go`), realm `PublishCensus` + `:census` page + Noticeboard line (ships in v3), `scripts/publish-census.sh`. Code and tests committed. **First run done (2026-11-25):** only 54 mainnet realms had any successful call in the 30 days, so all 54 were scanned (342 files). 5 realms flagged, all orange "review", none PROVEN: B03 in 4 realms (7 findings), B05 in 1; mean score 97.8. **Unchecked:** these may be false alarms, and NOT REPRODUCED isn't explained yet. Per-realm results in `census-private/results.json` (gitignored, names realms: never commit or publish). Next: check each finding by hand (fix the rules if they're false alarms), rerun, then write `docs/census.md` (aggregate only) and a README line.
-5. Page polish for the demo (Noticeboard, Passport, Wanted). Started: rendered the pages with real vault/v1 proof details; no changes yet. Seen so far: the Noticeboard shows avl/v0 next to the demo vaults under "Recent Passports".
+4. ✅ Mainnet census (`bouncer census`, `PublishCensus` + `:census` in v3, `scripts/publish-census.sh`). First run flagged 8 findings in 5 realms; **all 8 checked by hand: false alarms**, so no author notes. Rules fixed (`0abed03`): B05 ignores `OriginSend()` read only as `len(...)`/`.IsZero()`/`.IsEmpty()` (coin refusal); B03 flags a method only if an exported var holds its type or an exported func returns it from a package var, and ignores callback calls inside function literals. Examples scan unchanged (14). Rerun: 55 active realms, 343 files, **no findings**, mean 100.0. `docs/census.md` (aggregate + the three false-alarm shapes, no names) and a README line. Per-realm results stay in `census-private/` (gitignored). Publish on-chain with `publish-census.sh` after v3 is live.
+5. ✅ Page polish (v3): Recent Passports lists only packages attested for a request (dependency-only attestations like avl/v0 keep a Passport but stay off the list); Passport opens with a verdict alert (red: what was PROVEN, "do not integrate", link to a newer clean `/vN`; green: "fixed since vN: B01 was PROVEN there and is gone here"); attacker source folded in a collapsed alert; Noticeboard "How it works" line; Wanted posters show bug and fix side by side, danger and fix in alerts. Checked through gnoweb's own Markdown renderer (onyx source): alerts, folding and columns all render.
 Then: demo video and DoraHacks description (README links must work: repo public, v2 and lending live).
 
 ---

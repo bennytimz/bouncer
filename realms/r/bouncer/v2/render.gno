@@ -153,8 +153,14 @@ func renderPassport(pkgpath string) string {
 		b.WriteString("\n")
 	}
 
-	if ds := DisputesFor(pkgpath); len(ds) > 0 {
-		b.WriteString("## Disputes\n\n| Filer | Report | Note | Status |\n| --- | --- | --- | --- |\n")
+	if ds := recentDisputes(pkgpath, maxShownDisputes); len(ds) > 0 {
+		b.WriteString("## Disputes\n\n")
+		total := DisputeCount(pkgpath)
+		b.WriteString(strconv.Itoa(OpenDisputes(pkgpath)) + " open of " + strconv.Itoa(total) + " filed.")
+		if total > len(ds) {
+			b.WriteString(" The newest " + strconv.Itoa(len(ds)) + " are shown.")
+		}
+		b.WriteString("\n\n| Filer | Report | Note | Status |\n| --- | --- | --- | --- |\n")
 		for _, d := range ds {
 			status := "open"
 			if d.Resolved {
@@ -183,6 +189,10 @@ func renderPassport(pkgpath string) string {
 	}
 	return b.String()
 }
+
+// maxShownDisputes caps the disputes a Passport lists: anyone can file
+// one, so the page must not grow with them.
+const maxShownDisputes = 10
 
 // location is "file:line in Func".
 func location(f Finding) string {

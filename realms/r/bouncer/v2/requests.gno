@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"gno.land/p/nt/avl/v0"
 	"gno.land/p/nt/seqid/v0"
 )
 
@@ -50,6 +51,7 @@ func RequestScan(cur realm, pkgpath string) uint64 {
 	}})
 	openByRequester.Set(string(caller), id)
 	openRequests.Set(requestKey(id), true)
+	setIn(openByPkg, pkgpath, requestKey(id))
 	chain.Emit("ScanRequested", "id", requestKey(id), "pkgpath", pkgpath, "requester", caller.String())
 	return id
 }
@@ -87,21 +89,48 @@ func finishRequest(id uint64, status, note string) {
 	rq.r.Note = note
 	openByRequester.Remove(string(rq.r.Requester))
 	openRequests.Remove(requestKey(id))
+	removeIn(openByPkg, rq.r.PkgPath, requestKey(id))
 	chain.Emit("ScanRequestFinished", "id", requestKey(id), "pkgpath", rq.r.PkgPath, "status", status)
 }
 
-// closeRequestsFor marks every open request for pkgpath as attested.
+// closeRequestsFor marks every open request for pkgpath as attested. It
+// reads only pkgpath's own open requests: open requests for other packages,
+// which anyone can create, must not make Attest more expensive.
 func closeRequestsFor(pkgpath string) {
 	var ids []uint64
-	openRequests.Iterate("", "", func(k string, _ any) bool {
-		r := requests.Get(k).(*request).r
-		if r.PkgPath == pkgpath {
-			ids = append(ids, r.ID)
-		}
-		return false
-	})
+	if v := openByPkg.Get(pkgpath); v != nil {
+		v.(*avl.Tree).Iterate("", "", func(k string, _ any) bool {
+			ids = append(ids, uint64(requests.Get(k).(*request).r.ID))
+			return false
+		})
+	}
 	for _, id := range ids {
 		finishRequest(id, "attested", "")
+	}
+}
+
+// setIn sets key in the subtree of index stored under group.
+func setIn(index *avl.Tree, group, key string) {
+	var t *avl.Tree
+	if v := index.Get(group); v != nil {
+		t = v.(*avl.Tree)
+	} else {
+		t = avl.NewTree()
+		index.Set(group, t)
+	}
+	t.Set(key, true)
+}
+
+// removeIn removes key from group's subtree, and the subtree once empty.
+func removeIn(index *avl.Tree, group, key string) {
+	v := index.Get(group)
+	if v == nil {
+		return
+	}
+	t := v.(*avl.Tree)
+	t.Remove(key)
+	if t.Size() == 0 {
+		index.Remove(group)
 	}
 }
 

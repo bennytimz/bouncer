@@ -25,11 +25,15 @@ func reset() {
 	requests = avl.NewTree()
 	openByRequester = avl.NewTree()
 	openRequests = avl.NewTree()
+	openByPkg = avl.NewTree()
 	requestID = 0
 	records = avl.NewTree()
 	byAuthor = avl.NewTree()
 	families = avl.NewTree()
 	disputes = avl.NewTree()
+	disputesByPkg = avl.NewTree()
+	openDisputes = avl.NewTree()
+	openByFiler = avl.NewTree()
 	recent = nil
 	totalFindings, totalProven = 0, 0
 }

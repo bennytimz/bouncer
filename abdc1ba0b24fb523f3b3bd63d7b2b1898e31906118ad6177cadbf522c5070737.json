@@ -1,0 +1,12 @@
+{
+  "package": "gno.land/p/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/badge/v0",
+  "source_hash": "3a2ef0bf4379df6eed08d8b2b1c66a6cdf024f10abd97ac3172244047922ada5",
+  "scanner_version": "0.1.0+prove.c8da4adcd8",
+  "ruleset_hash": "75942b5d4f003aa6dbf3562f3aba9cc7c1b509a66361e5be91e26b3661c82eb4",
+  "toolchain": "v1.8.0-rc.1",
+  "files": [
+    "badge.gno"
+  ],
+  "findings": [],
+  "disclaimer": "A high score means Bouncer found no issues with its current rules. It is not a guarantee of safety."
+}

@@ -1,0 +1,13 @@
+{
+  "package": "gno.land/p/nt/cford32/v0",
+  "source_hash": "44d5c4c30de7fd902d320e6fa27edfa82fdb86579f6c445753a7ed66152068dd",
+  "scanner_version": "0.1.0+prove.c8da4adcd8",
+  "ruleset_hash": "75942b5d4f003aa6dbf3562f3aba9cc7c1b509a66361e5be91e26b3661c82eb4",
+  "toolchain": "v1.8.0-rc.1",
+  "files": [
+    "cford32.gno",
+    "doc.gno"
+  ],
+  "findings": [],
+  "disclaimer": "A high score means Bouncer found no issues with its current rules. It is not a guarantee of safety."
+}

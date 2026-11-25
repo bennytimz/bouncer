@@ -1,0 +1,14 @@
+{
+  "package": "gno.land/p/nt/avl/v0",
+  "source_hash": "7ec0b5b2e9654746bcba068d2571569abe42f7a01414ecfa0739b3a964c9fe33",
+  "scanner_version": "0.1.0+prove.c8da4adcd8",
+  "ruleset_hash": "75942b5d4f003aa6dbf3562f3aba9cc7c1b509a66361e5be91e26b3661c82eb4",
+  "toolchain": "v1.8.0-rc.1",
+  "files": [
+    "doc.gno",
+    "node.gno",
+    "tree.gno"
+  ],
+  "findings": [],
+  "disclaimer": "A high score means Bouncer found no issues with its current rules. It is not a guarantee of safety."
+}

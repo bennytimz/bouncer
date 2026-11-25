@@ -1,0 +1,19 @@
+{
+  "package": "gno.land/p/nt/seqid/v0",
+  "source_hash": "913f33bd81e7342a95f34a3e262899469f363715632a0e619ea6bafd2484e6e7",
+  "scanner_version": "0.1.0+prove.c8da4adcd8",
+  "ruleset_hash": "75942b5d4f003aa6dbf3562f3aba9cc7c1b509a66361e5be91e26b3661c82eb4",
+  "toolchain": "v1.8.0-rc.1",
+  "files": [
+    "doc.gno",
+    "seqid.gno"
+  ],
+  "findings": [],
+  "dependencies": [
+    {
+      "path": "gno.land/p/nt/cford32/v0",
+      "direct": true
+    }
+  ],
+  "disclaimer": "A high score means Bouncer found no issues with its current rules. It is not a guarantee of safety."
+}

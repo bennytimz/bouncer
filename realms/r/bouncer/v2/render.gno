@@ -13,12 +13,20 @@ import (
 //	""                 Noticeboard
 //	"realm/<pkgpath>"  Passport
 //	"hunters"          link to the Training Grounds hunters board
+//	"wanted"           Wanted posters: every bug class
+//	"wanted/<rule>"    one bug class: the bug, the fix, where it was caught
 func Render(path string) string {
 	if pkgpath, ok := strings.CutPrefix(path, "realm/"); ok {
 		return renderPassport(pkgpath)
 	}
 	if path == "" {
 		return renderNoticeboard()
+	}
+	if path == "wanted" {
+		return renderWantedIndex()
+	}
+	if rule, ok := strings.CutPrefix(path, "wanted/"); ok {
+		return renderWanted(rule)
 	}
 	if path == "hunters" {
 		return "# Hunters\n\nThe hunters board lives with the Training Grounds, which this registry does not import: " +
@@ -78,6 +86,7 @@ func renderNoticeboard() string {
 		b.WriteString("\n")
 	}
 
+	b.WriteString("## Wanted\n\nThe bug classes Bouncer hunts, with the fix for each: [Wanted posters](" + webPath() + ":wanted).\n\n")
 	b.WriteString("## Training Grounds\n\nPractice targets with a real bug each. Break one, claim it, and land on the [hunters board](" + groundsWebPath() + ").\n\n")
 	b.WriteString("## Request a scan\n\nOne open request per address. The scanner bot picks it up, scans and proves, then posts the result.\n\n")
 	b.WriteString("<gno-form exec=\"RequestScan\">\n<gno-input name=\"pkgpath\" placeholder=\"gno.land/r/<address>/myrealm\" />\n</gno-form>\n\n")
@@ -192,7 +201,13 @@ func renderFinding(b *strings.Builder, n int, f Finding) {
 	if !known {
 		title = "see the full report"
 	}
-	b.WriteString("### " + strconv.Itoa(n) + ". " + f.Rule + ": " + title + "\n\n")
+	rule := f.Rule
+	for _, r := range wantedRules {
+		if r == f.Rule {
+			rule = "[" + f.Rule + "](" + webPath() + ":wanted/" + f.Rule + ")"
+		}
+	}
+	b.WriteString("### " + strconv.Itoa(n) + ". " + rule + ": " + title + "\n\n")
 	b.WriteString("**" + f.Label + "** · " + f.Severity + " · " + sanitize.InlineCode(location(f)))
 	if g.Guide != "" {
 		b.WriteString(" · security guide " + g.Guide)

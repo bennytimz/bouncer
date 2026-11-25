@@ -165,7 +165,7 @@ func TestPassportFindings(cur realm, t *testing.T) {
 
 	page := Render("realm/" + p)
 	uassert.True(t, strings.Contains(page, "| 1 | B01 | high | **PROVEN** | `vault.gno:69 in Ledger()` |"), page)
-	uassert.True(t, strings.Contains(page, "### 1. B01: Getter returns a pointer into state"))
+	uassert.True(t, strings.Contains(page, "### 1. [B01](/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2:wanted/B01): Getter returns a pointer into state"))
 	uassert.True(t, strings.Contains(page, "**What it means.**"))
 	uassert.True(t, strings.Contains(page, "**Why it is dangerous.**"))
 	uassert.True(t, strings.Contains(page, "```go\n"+snippet+"\n```"))
@@ -304,4 +304,40 @@ func TestStrictAcceptsV2OnceItsDependenciesAreAttested(cur realm, t *testing.T) 
 	uassert.Equal(t, 100, s)
 	uassert.False(t, Check(v1, Strict()))
 	uassert.False(t, Check(v1, Standard()))
+}
+
+func TestWantedPosters(cur realm, t *testing.T) {
+	reset()
+	addBot(cur)
+	v1 := "gno.land/r/" + alice.String() + "/vault/v1"
+	warn := "gno.land/r/demo/warn"
+	attest(cur, v1, hash("c"), "B01,high,PROVEN,vault.gno,69,Ledger", "")
+	attest(cur, warn, hash("c"), "B01,high,NOT REPRODUCED,a.gno,3", "")
+	attest(cur, "gno.land/r/demo/clean", hash("c"), "", "")
+
+	index := Render("wanted")
+	for _, r := range wantedRules {
+		uassert.True(t, strings.Contains(index, "["+r+"](/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2:wanted/"+r+")"), r)
+	}
+
+	b01 := Render("wanted/B01")
+	uassert.True(t, strings.Contains(b01, "# WANTED: B01"))
+	uassert.True(t, strings.Contains(b01, "func Ledger() *avl.Tree"))
+	uassert.True(t, strings.Contains(b01, "/bouncer/grounds/b01)"))
+	uassert.True(t, strings.Contains(b01, "/vault/v1) | PROVEN |"))
+	uassert.True(t, strings.Contains(b01, "demo/warn`](/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2:realm/gno.land/r/demo/warn) | warning |"))
+	uassert.False(t, strings.Contains(b01, "demo/clean"))
+	uassert.True(t, strings.Index(b01, "vault/v1") < strings.Index(b01, "demo/warn")) // PROVEN first
+
+	b03 := Render("wanted/B03")
+	uassert.True(t, strings.Contains(b03, "No package's latest scan has this finding."))
+	uassert.False(t, strings.Contains(b03, "## Practice")) // no B03 ground yet
+
+	uassert.True(t, strings.Contains(Render("wanted/B99"), "# Not found"))
+	uassert.True(t, strings.Contains(Render("wanted/<script>"), "# Not found"))
+	uassert.False(t, strings.Contains(Render("wanted/<script>"), "<script>"))
+
+	// Passports link findings to their poster; the noticeboard links the index.
+	uassert.True(t, strings.Contains(Render("realm/"+v1), "### 1. [B01](/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2:wanted/B01): "))
+	uassert.True(t, strings.Contains(Render(""), ":wanted)"))
 }

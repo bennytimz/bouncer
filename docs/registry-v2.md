@@ -6,7 +6,19 @@
 - **Dependency trust.** API 2 computes it live, and the bot attests core
   packages from real scans.
 
-It also has the 3-field `LatestHashes` and the hunters link. `bouncer/v1`
+It also has the 3-field `LatestHashes` and the hunters link. The live v2 is
+the code submitted at `2dabb23`; the Wanted posters and everything newer ship
+in the final registry deploy (`bouncer/v3`, Dec 12). v2 is not resubmitted.
+
+**Newer rules on v2 (checked 2026-11-25).** v2's `Attest` checks only the rule
+ID's form (`B` + two digits), not a list, so findings from B04, B08 and B10
+are accepted, scored and listed like any other: a test attesting all three
+against the `2dabb23` source gave 75 / B / orange, and `AddDetail` and the
+Passport worked. v2 has no guidance for them, so their Passport heading reads
+"B04: see the full report" with no fix text. The bot sends them unchanged; no
+v2-only filter is needed.
+
+`bouncer/v1`
 stays live but frozen. Attestations do not carry over, so everything is
 attested again on v2.
 

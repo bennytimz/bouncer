@@ -228,6 +228,10 @@ TestCorpusProven`); CI fails if it does not match the code.
 The generators never reuse the hand-written spike tests in the corpus. The
 scanner's output must also match `corpus/<rule>/expected.json` byte for byte.
 
+Scanned all 328 packages in Gno's examples/: no findings outside the VM's
+deliberately vulnerable test realms. The scan, and the three false alarms it
+turned up and we fixed, are in [docs/verification.md](docs/verification.md).
+
 ## Repository
 
 | Path | What |

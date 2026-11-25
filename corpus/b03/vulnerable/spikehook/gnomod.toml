@@ -1,0 +1,2 @@
+module = "gno.land/p/bouncer/corpus/b03/vulnerable/spikehook"
+gno = "0.9"

@@ -46,6 +46,32 @@ type Attempt struct {
 	// SentAmount is the coin amount the attempt claims to send (B05).
 	SentAmount int64
 	Denom      string
+	// Extra are more files the attempt needs, relative to the workspace
+	// root, such as B03's attacker /p/ package. They are part of the
+	// exploit and are shown with its source.
+	Extra []File
+}
+
+// File is one extra workspace file.
+type File struct {
+	Name   string // slash-separated, relative to the workspace root
+	Source string
+}
+
+// ExploitSource is the attempt's full exploit as shown and saved: the
+// extra files first, each under a "// File:" line, then the attempt file.
+func (a Attempt) ExploitSource() string {
+	if len(a.Extra) == 0 {
+		return a.Source
+	}
+	var b strings.Builder
+	for _, f := range a.Extra {
+		if strings.HasSuffix(f.Name, ".gno") {
+			b.WriteString("// File: " + f.Name + "\n" + f.Source + "\n")
+		}
+	}
+	b.WriteString("// File: target/" + a.FileName + "\n" + a.Source)
+	return b.String()
 }
 
 // Target is what a generator works on.
@@ -67,6 +93,8 @@ func For(rule string) Generator {
 	switch rule {
 	case "B01":
 		return B01{}
+	case "B03":
+		return B03{}
 	case "B05":
 		return B05{}
 	}

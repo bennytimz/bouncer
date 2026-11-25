@@ -40,11 +40,11 @@ func RuleGuidance(rule string) (Guidance, bool) {
 		return Guidance{
 			Title:   "Caller-supplied callback runs with the realm's authority",
 			Guide:   "§3C, §5.3",
-			Meaning: "The realm calls a function or interface value that its caller passed in.",
-			Danger:  "The callback runs while this realm holds its authority, so it can do anything this realm can: move its coins, or call back in mid-update.",
-			Fix:     "Never invoke a caller-supplied function or interface while holding this realm's authority. Take plain data instead.",
-			Example: "",
-			Why:     "Plain data cannot run code, so there is nothing to hijack.",
+			Meaning: "The realm calls a function value its caller passed in, and hands it a map, slice, pointer or other reference.",
+			Danger:  "A top-level function from a /p/ package does not switch realms when called, so inside this call it runs as this realm and can write whatever it is handed, such as the live balances map.",
+			Fix:     "Do not call caller-supplied functions. If you must, type the callback with a type declared in this realm, which /p/ code cannot name, and hand it a copy.",
+			Example: "type Entry struct {\n\tPlayer string\n\tPoints int64\n}\n\nfunc Report(cur realm, format func(rows []Entry) string) string {\n\tif !cur.IsCurrent() {\n\t\tpanic(\"not current\")\n\t}\n\treturn format(copyRows())\n}",
+			Why:     "A /p/ package cannot import a realm, so it cannot supply a func([]Entry); a function from another realm, or a closure, runs under its own realm and cannot write this realm's data.",
 		}, true
 	case "B09":
 		return Guidance{

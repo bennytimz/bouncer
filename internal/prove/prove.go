@@ -206,7 +206,7 @@ func runAttempt(ctx context.Context, pkg *parse.Package, a gen.Attempt, mk gen.M
 		Setup:          a.Setup,
 		Shape:          string(a.Shape),
 		AttackerFile:   a.FileName,
-		AttackerSource: a.Source,
+		AttackerSource: a.ExploitSource(),
 	}
 	ws, err := os.MkdirTemp("", "bouncer-prove-")
 	if err != nil {
@@ -299,6 +299,19 @@ func writeWorkspace(ws string, pkg *parse.Package, a gen.Attempt) error {
 	}
 	for name, body := range files {
 		if err := os.WriteFile(filepath.Join(target, filepath.FromSlash(name)), body, 0o644); err != nil {
+			return err
+		}
+	}
+	for _, f := range a.Extra {
+		name := filepath.FromSlash(f.Name)
+		if !filepath.IsLocal(name) || strings.HasPrefix(filepath.ToSlash(name), "target/") {
+			return fmt.Errorf("extra file %q is outside the workspace or inside the target", f.Name)
+		}
+		p := filepath.Join(ws, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(p, []byte(f.Source), 0o644); err != nil {
 			return err
 		}
 	}

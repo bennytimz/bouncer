@@ -45,7 +45,14 @@ func TestCorpusAttemptsParse(t *testing.T) {
 						t.Errorf("%s: missing marker %s", a.FileName, tag)
 					}
 				}
-				wantShape := map[string]Shape{"B01": Filetest, "B05": Test}[f.Rule]
+				for _, x := range a.Extra {
+					if strings.HasSuffix(x.Name, ".gno") {
+						if _, err := parser.ParseFile(token.NewFileSet(), x.Name, x.Source, 0); err != nil {
+							t.Errorf("%s: generated source does not parse: %v\n%s", x.Name, err, x.Source)
+						}
+					}
+				}
+				wantShape := map[string]Shape{"B01": Filetest, "B03": Filetest, "B05": Test}[f.Rule]
 				if a.Shape != wantShape {
 					t.Errorf("%s: shape %s, want %s", a.FileName, a.Shape, wantShape)
 				}

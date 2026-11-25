@@ -1,0 +1,47 @@
+{
+  "safe": {
+    "package": "gno.land/r/bouncer/corpus/b03/safe",
+    "files": [
+      "scores.gno"
+    ],
+    "findings": []
+  },
+  "unseen": {
+    "package": "gno.land/r/bouncer/corpus/b03/unseen",
+    "files": [
+      "poll.gno"
+    ],
+    "findings": [
+      {
+        "rule": "B03",
+        "severity": "critical",
+        "file": "poll.gno",
+        "line": 39,
+        "column": 9,
+        "func": "Summary",
+        "message": "Summary calls the caller-supplied function format while holding this realm's authority. A top-level function from a /p/ package passed here runs as this realm, so it can write this realm's data it can reach (such as its arguments).",
+        "fix": "Type the callback with a type declared in this realm (for example func(rows []Entry) string), so /p/ code cannot supply one, and hand it copies; or do not call caller-supplied functions at all.",
+        "guide": "§3C, §5.3"
+      }
+    ]
+  },
+  "vulnerable": {
+    "package": "gno.land/r/bouncer/corpus/b03/vulnerable",
+    "files": [
+      "scores.gno"
+    ],
+    "findings": [
+      {
+        "rule": "B03",
+        "severity": "critical",
+        "file": "scores.gno",
+        "line": 32,
+        "column": 9,
+        "func": "Report",
+        "message": "Report calls the caller-supplied function format while holding this realm's authority. A top-level function from a /p/ package passed here runs as this realm, so it can write this realm's data it can reach (such as its arguments).",
+        "fix": "Type the callback with a type declared in this realm (for example func(rows []Entry) string), so /p/ code cannot supply one, and hand it copies; or do not call caller-supplied functions at all.",
+        "guide": "§3C, §5.3"
+      }
+    ]
+  }
+}

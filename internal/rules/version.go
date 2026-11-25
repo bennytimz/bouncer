@@ -15,7 +15,7 @@ const ScannerVersion = "0.1.0"
 // (TestRuleSourcesCoverRules checks), so changing any rule changes
 // RulesetHash.
 //
-//go:embed rules.go b01.go b05.go
+//go:embed rules.go b01.go b03.go b05.go
 var ruleSources embed.FS
 
 // RulesetHash is the sha256 of the scanner version and the rule sources,

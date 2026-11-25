@@ -267,10 +267,10 @@ func TestToolVersionIsARegistryToken(t *testing.T) {
 func TestInfraFailure(t *testing.T) {
 	cases := map[string]string{
 		"FAIL    ./../../home/u/.config/gno/pkg/mod/gno.land/p/nt/avl/v0 \t[setup failed]\n": "gno test could not load gno.land/p/nt/avl/v0 [setup failed]",
-		"FAIL    ./target \t[test system panic]\n":                                         "gno test could not load ./target [test system panic]",
-		"FAIL    ./target \t[setup failed]\n":                                              "", // the exploit did not compile
-		"--- FAIL: TestX\nFAIL    ./target \t1.2s\n":                                      "",
-		"ok      ./target \t1.2s\n":                                                         "",
+		"FAIL    ./target \t[test system panic]\n":                                           "gno test could not load ./target [test system panic]",
+		"FAIL    ./target \t[setup failed]\n":                                                "", // the exploit did not compile
+		"--- FAIL: TestX\nFAIL    ./target \t1.2s\n":                                         "",
+		"ok      ./target \t1.2s\n":                                                          "",
 	}
 	for out, want := range cases {
 		if got := infraFailure(out); got != want {

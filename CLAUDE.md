@@ -11,7 +11,7 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 
 ---
 
-## Status (keep this current; last updated 2026-11-25 01:01 UTC)
+## Status (keep this current; last updated 2026-11-25 01:02 UTC)
 
 ### Done (all on `main`)
 - **Scanner** (`bouncer scan`): loader, B01 and B05, corpus check against `expected.json`, self-scan test.
@@ -26,6 +26,7 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 - **Training Grounds** (`realms/r/bouncer/grounds`, `/b01`, `/b05`): B01 leaky ledger and B05 trusting tip jar, each with a private shadow record (what was really paid / really arrived) so `Claim()` from the breaking address only works after a real exploit; the `grounds` page shows status and the hunters board. The registry links to it (`:hunters`, Noticeboard) but never imports it (a deliberately vulnerable dependency must not count against Bouncer). Verified with real `maketx run` / `call` transactions on a local onyx gnodev (`docs/verification.md`); both PROVEN by `bouncer prove`; CI checks each keeps exactly its one bug. **Not deployed yet**: in `scripts/deploy-testnet.sh`.
 - **B03 rule + generator** (§3C, §5.3): flags an exported realm function that calls a callback parameter whose signature names no realm-declared type and hands it a reference (map, slice, pointer, `any`, `realm`, ...). The generator writes an extra `/p/` package (`gno.land/p/bouncer/hook`) whose top-level `Hook` matches the signature and writes through what it is handed; a `/p/` function runs as the calling realm, while a closure or another realm's function hits readonly taint (spike filetests in `corpus/b03/vulnerable`). Corpus `vulnerable`, `safe`, `unseen` all PROVEN. Methods are not attacked yet.
 - **CI gate** (`bouncer gate`, `internal/gate`, `.github/actions/bouncer`): scan + prove + the §8 formula (`internal/score`, checked against the realm's own `ScoreFor` by `TestMatchesRealm`) + a policy; exit 0 pass / 1 fail / 2 error; Markdown job summary with the evidence diff and exploit; `-deps` asks the registry's `DepStatus` (API 2). The `gate` job in `ci.yml` runs the action on our own packages (must pass) and on vault/v1 (must fail).
+- **Agent skill** (`skills/bouncer/SKILL.md`): label rules, `bouncer scan|prove|gate`, fix loop, integration checks through gnomcp (`gno_eval` `Check(...)`/`Score(...)`, `gno_render` `:realm/<pkgpath>`, `gno_read full=true` + local gate); the `Check`/`Score` expressions were verified on testnet via `vm/qeval`. gnomcp has no built-in onyx profile (`gno_connect` with the gnoweb URL).
 - **Dependency trust** (registry API 2, next deploy): the bot walks the on-chain import tree and sends `d,`/`i,` entries; the realm computes Verified / At risk / Unverified live from its own attestations, so scores, badges and `Check()` follow later attestations; the Passport lists the tree as a table (spec asks for an inline SVG: not yet). The bot detects `APIVersion()`; on `bouncer/v1` it still sends 0/0/0.
 
 ### Testnet (onyx-1) package states at 22:56 UTC (2026-11-24)
@@ -73,9 +74,8 @@ Final registry deploy: **Dec 12**, at the next free `/vN`.
 - The repo is private, so report links and Actions minutes are limited until it goes public.
 
 ### Next features (in order)
-1. Agent skill (`skills/bouncer/SKILL.md`).
-2. Lending demo realm calling `Check()` (rejects vault/v1, accepts v2).
-3. README with the CI-generated corpus results table (not written yet).
+1. Lending demo realm calling `Check()` (rejects vault/v1, accepts v2).
+2. README with the CI-generated corpus results table (not written yet).
 
 ---
 

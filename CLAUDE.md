@@ -11,7 +11,7 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 
 ---
 
-## Status (keep this current; last updated 2026-11-25 00:20 UTC)
+## Status (keep this current; last updated 2026-11-25 01:10 UTC)
 
 ### Done (all on `main`)
 - **Scanner** (`bouncer scan`): loader, B01 and B05, corpus check against `expected.json`, self-scan test.
@@ -23,6 +23,7 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 - **Demo vault** (`demo/vault/v1` with the `Ledger()` leak, `v2` fixed).
 - **CI** (`ci.yml`) pinned to the onyx release (v1.8.0-rc.1, `fc79041f4`).
 - **Flaky prover case (load only):** reproduced 1 in 16 with 16 concurrent proves: `gno test` reported a cached dependency (`gno.land/p/nt/avl/v0`) as `[setup failed]`. The prover now classes that (and `[test system panic]`) as an infrastructure error, retries the attempt once, and records it in `proof.infra_retries`. Attempts run one at a time by default; `bouncer prove -parallel N` (max 4). **Never run more than 4 `gno test` processes at once** (24 got the WSL session OOM-killed).
+- **Training Grounds** (`realms/r/bouncer/grounds`, `/b01`, `/b05`): B01 leaky ledger and B05 trusting tip jar, each with a private shadow record (what was really paid / really arrived) so `Claim()` from the breaking address only works after a real exploit; the `grounds` page shows status and the hunters board. The registry links to it (`:hunters`, Noticeboard) but never imports it (a deliberately vulnerable dependency must not count against Bouncer). Verified with real `maketx run` / `call` transactions on a local onyx gnodev (`docs/verification.md`); both PROVEN by `bouncer prove`; CI checks each keeps exactly its one bug. **Not deployed yet**: in `scripts/deploy-testnet.sh`.
 - **Dependency trust** (registry API 2, next deploy): the bot walks the on-chain import tree and sends `d,`/`i,` entries; the realm computes Verified / At risk / Unverified live from its own attestations, so scores, badges and `Check()` follow later attestations; the Passport lists the tree as a table (spec asks for an inline SVG: not yet). The bot detects `APIVersion()`; on `bouncer/v1` it still sends 0/0/0.
 
 ### Testnet (onyx-1) package states at 22:56 UTC (2026-11-24)
@@ -67,9 +68,8 @@ Final registry deploy: **Dec 12**, at the next free `/vN`.
 - The repo is private, so report links and Actions minutes are limited until it goes public.
 
 ### Next features (in order)
-1. Training Grounds for B01 and B05 (vulnerable fixtures deployed as practice targets, plus `Claim()`).
-2. B03 generator.
-3. CI gate (`bouncer gate` + GitHub Action) and the agent skill.
+1. B03 generator.
+2. CI gate (`bouncer gate` + GitHub Action) and the agent skill.
 
 ---
 

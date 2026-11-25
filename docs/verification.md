@@ -191,9 +191,24 @@ Design: `prepare` (fetch, scan, prove: runs untrusted code, no secrets) and `sub
 
 Not yet run on GitHub Actions or testnet: the registry with these functions is not deployed yet.
 
-## Flaky prover test (2026-11-24)
+## Flaky prover test (2026-11-24, found 2026-11-25)
 
-One unexplained `go test ./internal/prove` failure was seen once on the onyx toolchain (output lost). Reproduction attempt: 60 runs on the commit before the setup phase and 60 on the commit after it, run concurrently for extra load, full output saved on any failure. Result: **120/120 passed**, nothing to fix. If it recurs in CI, keep the full log.
+One unexplained `go test ./internal/prove` failure was seen once on the onyx toolchain (output lost); 120 concurrent runs did not reproduce it. On 2026-11-25 16 concurrent `bouncer prove demo/vault/v1` runs reproduced it once: the first attempt failed with `FAIL ./…/pkg/mod/gno.land/p/nt/avl/v0 [setup failed]`, that is, `gno test` could not load a cached dependency under load (the cache files were not rewritten). Fix: the prover treats `[setup failed]` outside `./target`, and `[test system panic]`, as an infrastructure error, runs the attempt once more, and records it in `proof.infra_retries`. Attempts run one at a time unless `-parallel` (max 4) is given. Never run more than 4 `gno test` processes at once on the dev machine: 24 got the session OOM-killed.
+
+## Training Grounds on a real chain (2026-11-25, gnodev on the onyx tree)
+
+`gnodev local -root ~/src/gno-onyx` with `realms/r/bouncer/grounds{,/b01,/b05}`, transactions signed by gnodev's premined `test1` key in a scratch keybase:
+
+| Step | Transaction | Result |
+| --- | --- | --- |
+| B05 exploit | `maketx run -send 1000ugnot` script calling `b05.Tip(cross(cur))` | credited 1000; the jar holds 0 ugnot (MsgRun: the package address is the caller, so the coins never leave); invariant 🔴 Broken |
+| B05 claim | `maketx call Claim` | OK; on the board |
+| B01 honest deposit | `maketx call Deposit -send 500ugnot` | OK |
+| B01 claim before exploit | `maketx call Claim` | aborts: "not broken for your address: the ledger credits you 500 ugnot and you paid 500" |
+| B01 exploit | `maketx run` script: `b01.Ledger().Set(string(cur.Address()), int64(1000000))` | credited 1000000 |
+| B01 claim | `maketx call Claim` | OK; the grounds page lists both claims by block |
+
+Both grounds are also scanned (one finding each: B01, B05) and PROVEN by `bouncer prove`.
 
 ## Week-1 checklist
 

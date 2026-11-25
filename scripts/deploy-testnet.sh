@@ -16,6 +16,9 @@ PKGS=(
   "realms/r/bouncer/v1 gno.land/r/$ADDR/bouncer/v1 20000000ugnot"
   "demo/vault/v1 gno.land/r/$ADDR/vault/v1 5000000ugnot"
   "demo/vault/v2 gno.land/r/$ADDR/vault/v2 5000000ugnot"
+  "realms/r/bouncer/grounds/b01 gno.land/r/$ADDR/bouncer/grounds/b01 5000000ugnot"
+  "realms/r/bouncer/grounds/b05 gno.land/r/$ADDR/bouncer/grounds/b05 5000000ugnot"
+  "realms/r/bouncer/grounds gno.land/r/$ADDR/bouncer/grounds 5000000ugnot"
 )
 
 for p in "${PKGS[@]}"; do

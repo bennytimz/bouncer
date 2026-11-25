@@ -334,3 +334,15 @@ func TestInfraErrorIsRetried(t *testing.T) {
 		t.Fatalf("label %s, retries %q", p.Label, p.InfraRetries)
 	}
 }
+
+func TestFailureReasonNamesWhoDidNotCompile(t *testing.T) {
+	attempt := filepath.Join("ws", "target", "filetests", "z_bouncer_b01_1_filetest.gno")
+	target := "target/b05.gno:68:45: built-in max requires go1.21 or later (code=gnoTypeCheckError)\nFAIL: 1 build errors\n"
+	if got := failureReason(target, nil, attempt); !strings.HasPrefix(got, "the target package did not compile: target/b05.gno:68:45") {
+		t.Fatalf("target error: %q", got)
+	}
+	exploit := "target/filetests/z_bouncer_b01_1_filetest.gno:9:2: undefined: x (code=gnoTypeCheckError)\n"
+	if got := failureReason(exploit, nil, attempt); !strings.HasPrefix(got, "the generated exploit did not compile:") {
+		t.Fatalf("exploit error: %q", got)
+	}
+}

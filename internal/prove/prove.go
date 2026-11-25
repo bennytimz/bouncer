@@ -21,6 +21,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -359,11 +360,11 @@ var toolchainFail = regexp.MustCompile(`(?m)^FAIL\s+(\S+)\s+\[(setup failed|test
 func infraFailure(output string) string {
 	for _, m := range toolchainFail.FindAllStringSubmatch(output, -1) {
 		if m[2] == "test system panic" || m[1] != "./target" {
-			path := filepath.ToSlash(m[1])
-			if _, mod, ok := strings.Cut(path, "/pkg/mod/"); ok {
-				path = mod // a cached dependency; the local directory is not reported
+			pkg := filepath.ToSlash(m[1])
+			if _, mod, ok := strings.Cut(pkg, "/pkg/mod/"); ok {
+				pkg = mod // a cached dependency; the local directory is not reported
 			}
-			return "gno test could not load " + path + " [" + m[2] + "]"
+			return "gno test could not load " + pkg + " [" + m[2] + "]"
 		}
 	}
 	return ""
@@ -372,7 +373,13 @@ func infraFailure(output string) string {
 // failureReason explains why an attempt never reached its attack call.
 func failureReason(output string, runErr error, attemptFile string) string {
 	if m := buildErrors.FindStringSubmatch(output); (m != nil && m[1] != "0") || strings.Contains(output, "code=gnoTypeCheckError") {
-		return "the generated exploit did not compile: " + firstMatching(output, "code=gno", "error")
+		msg := firstMatching(output, "code=gno", "error")
+		if file, _, ok := strings.Cut(msg, ":"); ok && strings.HasPrefix(file, "target/") &&
+			path.Base(file) != filepath.Base(attemptFile) && strings.HasSuffix(file, ".gno") {
+			// The error is in the target's own code, not in the exploit.
+			return "the target package did not compile: " + msg
+		}
+		return "the generated exploit did not compile: " + msg
 	}
 	// Filetests run in update mode record a panic as an // Error: directive.
 	if src, err := os.ReadFile(attemptFile); err == nil {

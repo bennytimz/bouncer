@@ -12,6 +12,7 @@ import (
 //
 //	""                 Noticeboard
 //	"realm/<pkgpath>"  Passport
+//	"hunters"          link to the Training Grounds hunters board
 func Render(path string) string {
 	if pkgpath, ok := strings.CutPrefix(path, "realm/"); ok {
 		return renderPassport(pkgpath)
@@ -19,7 +20,19 @@ func Render(path string) string {
 	if path == "" {
 		return renderNoticeboard()
 	}
+	if path == "hunters" {
+		return "# Hunters\n\nThe hunters board lives with the Training Grounds, which this registry does not import: " +
+			"a deliberately vulnerable target must never count as one of Bouncer's own dependencies.\n\n" +
+			"[Open the hunters board](" + groundsWebPath() + ")\n"
+	}
 	return "# Not found\n\n[Back to the noticeboard](" + webPath() + ")\n"
+}
+
+// groundsWebPath is the Training Grounds' gnoweb path: "grounds" next to
+// this realm's /vN, in the same namespace.
+func groundsWebPath() string {
+	p := webPath()
+	return p[:strings.LastIndex(p, "/")] + "/grounds"
 }
 
 // webPath is this realm's gnoweb URL path ("/r/...").
@@ -65,6 +78,7 @@ func renderNoticeboard() string {
 		b.WriteString("\n")
 	}
 
+	b.WriteString("## Training Grounds\n\nPractice targets with a real bug each. Break one, claim it, and land on the [hunters board](" + groundsWebPath() + ").\n\n")
 	b.WriteString("## Request a scan\n\nOne open request per address. The scanner bot picks it up, scans and proves, then posts the result.\n\n")
 	b.WriteString("<gno-form exec=\"RequestScan\">\n<gno-input name=\"pkgpath\" placeholder=\"gno.land/r/<address>/myrealm\" />\n</gno-form>\n\n")
 	b.WriteString("_" + Disclaimer + "_\n")

@@ -278,3 +278,8 @@ func panicFor(deps string) string {
 	}
 	return "invalid dependency entry"
 }
+
+func TestHuntersLink(t *testing.T) {
+	uassert.True(t, strings.Contains(Render("hunters"), "(/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/grounds)"), Render("hunters"))
+	uassert.True(t, strings.Contains(Render(""), "[hunters board](/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/grounds)"), "noticeboard link")
+}

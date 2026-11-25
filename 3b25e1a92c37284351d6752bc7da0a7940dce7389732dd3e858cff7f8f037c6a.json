@@ -1,0 +1,12 @@
+{
+  "package": "gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v2",
+  "source_hash": "4da7d6f10f861d297af0ec091bda95cfe2e9a3d1ca6a6195bdafcf5eeabfbc51",
+  "scanner_version": "0.1.0+prove.c8da4adcd8",
+  "ruleset_hash": "8ce617d5d8cfb885d334c71f7d981b0152ca0907d8480900fac4611425e8627a",
+  "toolchain": "v1.8.0-rc.1",
+  "files": [
+    "vault.gno"
+  ],
+  "findings": [],
+  "disclaimer": "A high score means Bouncer found no issues with its current rules. It is not a guarantee of safety."
+}

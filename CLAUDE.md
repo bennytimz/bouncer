@@ -74,7 +74,7 @@ Final registry deploy: **Dec 12**, at the next free `/vN`.
 - The repo is private, so report links and Actions minutes are limited until it goes public.
 
 ### Next features (in order)
-1. Lending demo realm calling `Check()` (rejects vault/v1, accepts v2).
+1. Lending demo realm calling `Check(vault, Custom(75))` (rejects vault/v1, accepts v2); plan in `docs/demo-lending.md`.
 2. README with the CI-generated corpus results table (not written yet).
 
 ---

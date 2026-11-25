@@ -73,6 +73,9 @@ reported behaviour under the tested conditions.
 | B01 | An exported function returns a pointer into package state whose type has an exported mutator (`*avl.Tree`, `*T`). Any realm can call the mutator, and the write commits under the victim's authority. | §5.1 | High | ✅ |
 | B03 | A realm calls a caller-supplied function and hands it a map, slice or pointer. A top-level function from a `/p/` package runs as the calling realm, so it can write what it is handed. | §3C, §5.3 | Critical | ✅ |
 | B05 | `IsUser()` guards a payment read from `OriginSend()`. A `maketx run` script passes `IsUser()`, but its coins never reach the realm. | §5.5 | Critical | ✅ |
+| B04 | A crossing function reads its caller from `unsafe.PreviousRealm()`, skipping the frame check that `cur.Previous()` gets. | §5.8 | Medium | static |
+| B08 | A `realm` value is stored in state. It can't be persisted, so the function always panics. | §5.7 | Medium | static |
+| B10 | Imports `gno.land/r/tests/vm/test20`, whose ledger anyone can mint from. | §4 | Critical | static |
 
 Rules work on syntax and stay narrow on purpose. When a rule is unsure, it
 does not flag. Each rule's doc comment (`internal/rules/b0N.go`) lists its
@@ -211,9 +214,15 @@ TestCorpusProven`); CI fails if it does not match the code.
 | `corpus/b03/safe` | B03 | — | no findings |
 | `corpus/b03/unseen` | B03 | `poll.gno:39` | PROVEN |
 | `corpus/b03/vulnerable` | B03 | `scores.gno:32` | PROVEN (after an honest-user setup) |
+| `corpus/b04/safe` | B04 | — | no findings |
+| `corpus/b04/vulnerable` | B04 | `guestbook.gno:15` | STATIC WARNING (no generator) |
 | `corpus/b05/safe` | B05 | — | no findings |
 | `corpus/b05/unseen` | B05 | `tickets.gno:35` | PROVEN (after an honest-user setup) |
 | `corpus/b05/vulnerable` | B05 | `vault.gno:35` | PROVEN (after an honest-user setup) |
+| `corpus/b08/safe` | B08 | — | no findings |
+| `corpus/b08/vulnerable` | B08 | `guestbook.gno:19` | STATIC WARNING (no generator) |
+| `corpus/b10/safe` | B10 | — | no findings |
+| `corpus/b10/vulnerable` | B10 | `vip.gno:6` | STATIC WARNING (no generator) |
 <!-- corpus:end -->
 
 The generators never reuse the hand-written spike tests in the corpus. The

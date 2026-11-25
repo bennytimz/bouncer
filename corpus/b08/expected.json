@@ -1,0 +1,28 @@
+{
+  "safe": {
+    "package": "gno.land/r/bouncer/corpus/b08/safe",
+    "files": [
+      "guestbook.gno"
+    ],
+    "findings": []
+  },
+  "vulnerable": {
+    "package": "gno.land/r/bouncer/corpus/b08/vulnerable",
+    "files": [
+      "guestbook.gno"
+    ],
+    "findings": [
+      {
+        "rule": "B08",
+        "severity": "medium",
+        "file": "guestbook.gno",
+        "line": 19,
+        "column": 2,
+        "func": "Visit",
+        "message": "Visit stores a realm value in package state (lastVisitor). Realm values cannot be persisted: the transaction panics, so this function always fails.",
+        "fix": "Store the realm's Address() or PkgPath() instead.",
+        "guide": "§5.7"
+      }
+    ]
+  }
+}

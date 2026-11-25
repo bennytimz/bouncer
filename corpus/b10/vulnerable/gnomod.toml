@@ -1,0 +1,2 @@
+module = "gno.land/r/bouncer/corpus/b10/vulnerable"
+gno = "0.9"

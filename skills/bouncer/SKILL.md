@@ -90,6 +90,9 @@ literal in another realm panics.
 | B01 (High, §5.1) | Exported function returns a pointer into package state (`*avl.Tree`, `*T`, `[]*T`) whose type has an exported mutating method. Any realm can call that method, and the write commits under the victim's authority. | Return copies or plain values. Keep mutators unexported, behind crossing functions that check the caller. |
 | B05 (Critical, §5.5) | `IsUser()` guards a payment read from `OriginSend()`. A `maketx run` script passes `IsUser()` while its coins never reach the realm. | `if !cur.Previous().IsUserCall() { panic(...) }` before trusting `OriginSend()`. |
 | B03 (Critical, §3C, §5.3) | Realm function calls a caller-supplied `func` and hands it a map, slice, pointer, `any` or `realm`. A top-level function from a `/p/` package runs as the calling realm, so it can write whatever it is handed. | Don't call caller-supplied functions. If you must, type the callback with a type declared in your realm (`/p/` code cannot name it) and pass a copy. |
+| B04 (Medium, §5.8) | `unsafe.PreviousRealm()` inside a crossing function. | `if !cur.IsCurrent() { panic(...) }`, then `cur.Previous()`. |
+| B08 (Medium, §5.7) | A `realm` value stored in a package variable, field or map. It panics at finalize. | Store `Address()` or `PkgPath()`. |
+| B10 (Critical, §4) | Imports `gno.land/r/tests/vm/test20`, a test token anyone can mint. | Use a real token, or your own `grc20` token with a lowercase ledger. |
 
 ## Gno security habits
 

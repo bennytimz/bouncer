@@ -10,8 +10,13 @@ import (
 	"github.com/bennytimz/bouncer/internal/rules"
 )
 
-// scanModule is scanSrc with a gnomod.toml naming module.
+// scanModule is scanSrc with a gnomod.toml naming module, for B03.
 func scanModule(t *testing.T, module, src string) []string {
+	return scanRule(t, module, src, rules.B03{})
+}
+
+// scanRule scans src as a one-file package named module with one rule.
+func scanRule(t *testing.T, module, src string, r rules.Rule) []string {
 	t.Helper()
 	dir := t.TempDir()
 	mod := "module = \"" + module + "\"\ngno = \"0.9\"\n"
@@ -26,7 +31,7 @@ func scanModule(t *testing.T, module, src string) []string {
 		t.Fatal(err)
 	}
 	got := []string{}
-	for _, f := range rules.Run(pkg, []rules.Rule{rules.B03{}}) {
+	for _, f := range rules.Run(pkg, []rules.Rule{r}) {
 		got = append(got, f.Rule+" "+f.Func)
 	}
 	return got

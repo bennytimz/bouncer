@@ -54,6 +54,42 @@ func RuleGuidance(rule string) (Guidance, bool) {
 			Example:    "type Entry struct {\n\tPlayer string\n\tPoints int64\n}\n\nfunc Report(cur realm, format func(rows []Entry) string) string {\n\tif !cur.IsCurrent() {\n\t\tpanic(\"not current\")\n\t}\n\treturn format(copyRows())\n}",
 			Why:        "A /p/ package cannot import a realm, so it cannot supply a func([]Entry); a function from another realm, or a closure, runs under its own realm and cannot write this realm's data.",
 		}, true
+	case "B04":
+		return Guidance{
+			Title:      "unsafe.PreviousRealm() in a crossing function",
+			Severity:   SeverityMedium,
+			Guide:      "§5.8",
+			Vulnerable: "import \"chain/runtime/unsafe\"\n\nfunc Sign(cur realm) {\n\tsigner := unsafe.PreviousRealm().Address() // skips the frame check\n\tsigners = append(signers, signer)\n}",
+			Meaning:    "A crossing function takes its caller from `unsafe.PreviousRealm()` instead of `cur.Previous()`.",
+			Danger:     "`cur` is the capability the runtime minted for this exact call frame; `unsafe.PreviousRealm()` bypasses the `cur.IsCurrent()` frame verification that makes `cur.Previous()` trustworthy, so caller identity rests on an unchecked API.",
+			Fix:        "Check `cur.IsCurrent()`, then take the caller from `cur.Previous()`.",
+			Example:    "func Sign(cur realm) {\n\tif !cur.IsCurrent() {\n\t\tpanic(\"not current\")\n\t}\n\tsigners = append(signers, cur.Previous().Address())\n}",
+			Why:        "`cur.IsCurrent()` proves `cur` belongs to this frame, so `cur.Previous()` is the realm that really called.",
+		}, true
+	case "B08":
+		return Guidance{
+			Title:      "A realm value stored in state",
+			Severity:   SeverityMedium,
+			Guide:      "§5.7",
+			Vulnerable: "var lastVisitor realm\n\nfunc Visit(cur realm) {\n\tlastVisitor = cur.Previous() // cannot be persisted\n}",
+			Meaning:    "A `realm` value is written into a package variable, a field or a map.",
+			Danger:     "Realm values are tied to one call frame and cannot be persisted: the transaction panics at finalize, so the function always fails, and anything that depends on it is stuck.",
+			Fix:        "Store the realm's `Address()` or `PkgPath()`, which are plain values.",
+			Example:    "var lastVisitor address\n\nfunc Visit(cur realm) {\n\tif !cur.IsCurrent() {\n\t\tpanic(\"not current\")\n\t}\n\tlastVisitor = cur.Previous().Address()\n}",
+			Why:        "An address is plain data: it can be stored and compared across transactions.",
+		}, true
+	case "B10":
+		return Guidance{
+			Title:      "Imports the test20 test token",
+			Severity:   SeverityCritical,
+			Guide:      "§4",
+			Vulnerable: "import \"gno.land/r/tests/vm/test20\"\n\nfunc IsVIP(addr address) bool {\n\treturn test20.Token.BalanceOf(addr) >= 1000\n}\n\n// Anyone, any time:\n//   test20.PrivateLedger.Mint(attacker, 1000)",
+			Meaning:    "The package imports `gno.land/r/tests/vm/test20`, a token made for tests.",
+			Danger:     "test20 exports its `PrivateLedger` on purpose, so anyone can mint, burn or move its balances. Anything that counts test20 balances can be faked.",
+			Fix:        "Use a real token, or create your own with `gno.land/p/nt/grc20` and keep its `*PrivateLedger` in a lowercase variable.",
+			Example:    "var (\n\ttoken  *grc20.Token\n\tledger *grc20.PrivateLedger // lowercase: only this realm mints\n)\n\nfunc init(cur realm) {\n\ttoken, ledger = grc20.NewToken(\"Lounge\", \"LNG\", 4, 0, cur)\n}",
+			Why:        "Only this realm can reach its own ledger, so only it can mint.",
+		}, true
 	case "B09":
 		return Guidance{
 			Title:    "External Teller used without IsCanonicalTeller",

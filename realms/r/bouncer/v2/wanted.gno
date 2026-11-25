@@ -9,7 +9,7 @@ import (
 
 // wantedRules are the rules the scanner has, in poster order. A rule gets
 // a poster only once the scanner can report it.
-var wantedRules = []string{"B01", "B03", "B05"}
+var wantedRules = []string{"B01", "B03", "B04", "B05", "B08", "B10"}
 
 // groundsFor is the Training Ground practising a rule, if there is one.
 var groundsFor = map[string]string{"B01": "b01", "B05": "b05"}

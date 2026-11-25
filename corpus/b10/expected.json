@@ -1,0 +1,28 @@
+{
+  "safe": {
+    "package": "gno.land/r/bouncer/corpus/b10/safe",
+    "files": [
+      "vip.gno"
+    ],
+    "findings": []
+  },
+  "vulnerable": {
+    "package": "gno.land/r/bouncer/corpus/b10/vulnerable",
+    "files": [
+      "vip.gno"
+    ],
+    "findings": [
+      {
+        "rule": "B10",
+        "severity": "critical",
+        "file": "vip.gno",
+        "line": 6,
+        "column": 8,
+        "func": "",
+        "message": "This file imports gno.land/r/tests/vm/test20, a test token whose ledger is deliberately exported: anyone can mint, burn or move its balances.",
+        "fix": "Use a real GRC20 token, or create your own with gno.land/p/nt/grc20 and keep its *PrivateLedger in a lowercase variable.",
+        "guide": "§4"
+      }
+    ]
+  }
+}

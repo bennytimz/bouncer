@@ -122,7 +122,11 @@ func TestCorpusSetupBeforeSnapshot(t *testing.T) {
 		}
 		for _, f := range rules.Run(pkg, rules.All()) {
 			mk := Markers{Nonce: "n0"}
-			atts, _ := For(f.Rule).Attempts(Target{Pkg: pkg, Finding: f, Markers: mk})
+			g := For(f.Rule)
+			if g == nil {
+				continue // static-only rule
+			}
+			atts, _ := g.Attempts(Target{Pkg: pkg, Finding: f, Markers: mk})
 			for _, a := range atts {
 				if a.Setup == "" {
 					continue

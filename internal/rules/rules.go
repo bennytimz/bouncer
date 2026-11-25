@@ -45,7 +45,7 @@ type Rule interface {
 
 // All returns every rule, in ID order.
 func All() []Rule {
-	return []Rule{B01{}, B03{}, B05{}}
+	return []Rule{B01{}, B03{}, B04{}, B05{}, B08{}, B10{}}
 }
 
 // Run applies rules to pkg and returns the findings sorted by file, line,

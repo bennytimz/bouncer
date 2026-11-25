@@ -28,7 +28,7 @@ func TestCorpusAttemptsParse(t *testing.T) {
 		for _, f := range rules.Run(pkg, rules.All()) {
 			g := For(f.Rule)
 			if g == nil {
-				t.Fatalf("%s: no generator for %s", dir, f.Rule)
+				continue // static-only rule (B04, B08, B10)
 			}
 			mk := Markers{Nonce: "abc123"}
 			atts, err := g.Attempts(Target{Pkg: pkg, Finding: f, Markers: mk})

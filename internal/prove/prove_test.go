@@ -121,6 +121,14 @@ func TestCorpusProven(t *testing.T) {
 			}
 			for _, f := range rep.Findings {
 				p := f.Proof
+				if gen.For(f.Rule) == nil {
+					// No generator: the finding must stay a static warning.
+					if p.Label != report.StaticWarning {
+						t.Errorf("%s %s:%d: %s, want STATIC WARNING", f.Rule, f.File, f.Line, p.Label)
+					}
+					rows = append(rows, fmt.Sprintf("| `%s` | %s | `%s:%d` | STATIC WARNING (no generator) |", name, f.Rule, f.File, f.Line))
+					continue
+				}
 				if p.Label != report.Proven {
 					t.Errorf("%s %s:%d: %s (%s)", f.Rule, f.File, f.Line, p.Label, p.Reason)
 					continue

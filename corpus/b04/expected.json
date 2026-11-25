@@ -1,0 +1,28 @@
+{
+  "safe": {
+    "package": "gno.land/r/bouncer/corpus/b04/safe",
+    "files": [
+      "guestbook.gno"
+    ],
+    "findings": []
+  },
+  "vulnerable": {
+    "package": "gno.land/r/bouncer/corpus/b04/vulnerable",
+    "files": [
+      "guestbook.gno"
+    ],
+    "findings": [
+      {
+        "rule": "B04",
+        "severity": "medium",
+        "file": "guestbook.gno",
+        "line": 15,
+        "column": 28,
+        "func": "Sign",
+        "message": "Sign is a crossing function but reads its caller from unsafe.PreviousRealm(), which skips the frame check that cur.IsCurrent() gives cur.Previous().",
+        "fix": "Check cur.IsCurrent(), then take the caller from cur.Previous().",
+        "guide": "§5.8"
+      }
+    ]
+  }
+}

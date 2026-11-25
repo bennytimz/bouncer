@@ -11,7 +11,7 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 
 ---
 
-## Status (keep this current; last updated 2026-11-24 23:25 UTC)
+## Status (keep this current; last updated 2026-11-25 00:20 UTC)
 
 ### Done (all on `main`)
 - **Scanner** (`bouncer scan`): loader, B01 and B05, corpus check against `expected.json`, self-scan test.
@@ -22,7 +22,8 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 - **Scanner bot** (`bouncer bot prepare|submit|once`, `.github/workflows/bot.yml`, every 30 min + manual): tested end to end on gnodev. Reports go to the `reports` branch (not IPFS).
 - **Demo vault** (`demo/vault/v1` with the `Ledger()` leak, `v2` fixed).
 - **CI** (`ci.yml`) pinned to the onyx release (v1.8.0-rc.1, `fc79041f4`).
-- **Flaky prover test:** 120/120 runs passed (60 on the old commit, 60 on the new one, both under load); not reproduced. If it shows up in CI, save the full output.
+- **Flaky prover case (load only):** reproduced 1 in 16 with 16 concurrent proves: `gno test` reported a cached dependency (`gno.land/p/nt/avl/v0`) as `[setup failed]`. The prover now classes that (and `[test system panic]`) as an infrastructure error, retries the attempt once, and records it in `proof.infra_retries`. Attempts run one at a time by default; `bouncer prove -parallel N` (max 4). **Never run more than 4 `gno test` processes at once** (24 got the WSL session OOM-killed).
+- **Dependency trust** (registry API 2, next deploy): the bot walks the on-chain import tree and sends `d,`/`i,` entries; the realm computes Verified / At risk / Unverified live from its own attestations, so scores, badges and `Check()` follow later attestations; the Passport lists the tree as a table (spec asks for an inline SVG: not yet). The bot detects `APIVersion()`; on `bouncer/v1` it still sends 0/0/0.
 
 ### Testnet (onyx-1) package states at 22:56 UTC (2026-11-24)
 All passed the approver and are live (checked with `vm/qrender` / `vm/qeval`). Status page: https://gpas.onyx.testnets.gno.land/?path=<pkgpath>.
@@ -61,15 +62,14 @@ Final registry deploy: **Dec 12**, at the next free `/vN`.
 - Attestations record scanner version `0.1.0+prove.<fingerprint>`. The bot closes a request as Unchanged only when source hash, rule-set hash and that version all match (`LatestHashes` gives all three from the next registry deploy; `bouncer/v1` gives two, so it always re-attests).
 
 ### Known gaps
-- Dependency trust not computed: the bot attests 0/0/0 dependency counts.
+- Dependency trust needs the next registry deploy (API 2); `bouncer/v1` still gets 0/0/0.
 - Week-1 checks still open: scheduled Action speed, name availability.
 - The repo is private, so report links and Actions minutes are limited until it goes public.
 
 ### Next features (in order)
-1. Dependency trust (Verified / At risk / Unverified; direct vs indirect) in the bot and the Passport.
-2. Training Grounds for B01 and B05 (vulnerable fixtures deployed as practice targets, plus `Claim()`).
-3. B03 generator.
-4. CI gate (`bouncer gate` + GitHub Action) and the agent skill.
+1. Training Grounds for B01 and B05 (vulnerable fixtures deployed as practice targets, plus `Claim()`).
+2. B03 generator.
+3. CI gate (`bouncer gate` + GitHub Action) and the agent skill.
 
 ---
 

@@ -25,6 +25,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/bennytimz/bouncer/internal/parse"
@@ -45,7 +46,19 @@ type Options struct {
 	Keep bool
 	// Log receives one progress line per attempt (may be nil).
 	Log io.Writer
+	// Parallel is how many attempts of one finding run at once: 1 (the
+	// default) runs them one after another; at most MaxParallel. Each gno
+	// test process takes a lot of memory, so keep this low.
+	Parallel int
 }
+
+// MaxParallel caps Options.Parallel.
+const MaxParallel = 4
+
+// infraRetries is how many times an attempt that hit an infrastructure
+// error (the toolchain failing to load a package, not the exploit) is run
+// again before the prover moves on.
+const infraRetries = 1
 
 func (o *Options) defaults() {
 	if o.Gno == "" {
@@ -60,6 +73,7 @@ func (o *Options) defaults() {
 	if o.Log == nil {
 		o.Log = io.Discard
 	}
+	o.Parallel = min(max(o.Parallel, 1), MaxParallel)
 }
 
 // Prove runs the generators for findings against pkg.
@@ -98,23 +112,72 @@ func proveOne(ctx context.Context, pkg *parse.Package, f rules.Finding, opts Opt
 		attempts = attempts[:opts.MaxAttempts]
 	}
 	var last report.Proof
-	for i, a := range attempts {
-		p, err := runAttempt(ctx, pkg, a, tg.Markers, opts)
-		if err != nil {
-			return report.Proof{}, err
+	var retries []string
+	for start := 0; start < len(attempts); start += opts.Parallel {
+		batch := attempts[start:min(start+opts.Parallel, len(attempts))]
+		results := make([]attemptResult, len(batch))
+		var wg sync.WaitGroup
+		for j, a := range batch {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				results[j] = runWithRetry(ctx, pkg, a, tg.Markers, opts)
+			}()
 		}
-		p.Attempts = i + 1
-		fmt.Fprintf(opts.Log, "%s %s:%d attempt %d/%d: %s", f.Rule, f.File, f.Line, i+1, len(attempts), p.Label)
-		if p.Reason != "" {
-			fmt.Fprintf(opts.Log, " (%s)", p.Reason)
+		wg.Wait()
+		// Results are read in attempt order, so the outcome is the same
+		// whatever Parallel is.
+		for j, r := range results {
+			i := start + j
+			if r.err != nil {
+				return report.Proof{}, r.err
+			}
+			retries = append(retries, r.retries...)
+			p := r.proof
+			p.Attempts = i + 1
+			fmt.Fprintf(opts.Log, "%s %s:%d attempt %d/%d: %s", f.Rule, f.File, f.Line, i+1, len(attempts), p.Label)
+			if p.Reason != "" {
+				fmt.Fprintf(opts.Log, " (%s)", p.Reason)
+			}
+			fmt.Fprintln(opts.Log)
+			p.InfraRetries = retries
+			if p.Label == report.Proven {
+				return p, nil
+			}
+			last = p
 		}
-		fmt.Fprintln(opts.Log)
-		if p.Label == report.Proven {
-			return p, nil
-		}
-		last = p
 	}
 	return last, nil
+}
+
+type attemptResult struct {
+	proof   report.Proof
+	retries []string // one line per infrastructure retry
+	err     error
+}
+
+// runWithRetry runs an attempt, and runs it again (up to infraRetries
+// times) when the toolchain, not the exploit, failed. An attempt that
+// still hits an infrastructure error is NOT REPRODUCED, and its reason
+// says so.
+func runWithRetry(ctx context.Context, pkg *parse.Package, a gen.Attempt, mk gen.Markers, opts Options) attemptResult {
+	var r attemptResult
+	for try := 0; ; try++ {
+		p, infra, err := runAttempt(ctx, pkg, a, mk, opts)
+		if err != nil || infra == "" {
+			r.proof, r.err = p, err
+			return r
+		}
+		r.retries = append(r.retries, a.FileName+": "+infra)
+		fmt.Fprintf(opts.Log, "%s: infrastructure error (%s)", a.FileName, infra)
+		if try >= infraRetries {
+			fmt.Fprintln(opts.Log, "; giving up on this attempt")
+			p.Reason = "infrastructure error, not the exploit: " + infra
+			r.proof = p
+			return r
+		}
+		fmt.Fprintln(opts.Log, "; retrying")
+	}
 }
 
 // nonce derives the evidence-marker nonce from the target source and the
@@ -131,11 +194,12 @@ func nonce(pkg *parse.Package, f rules.Finding) string {
 	return hex.EncodeToString(h.Sum(nil))[:12]
 }
 
-// runAttempt runs one attempt in a fresh workspace and labels it. The
-// returned error is for infrastructure failures only (disk, timeouts);
-// anything the exploit does is reported in the proof.
-func runAttempt(ctx context.Context, pkg *parse.Package, a gen.Attempt, mk gen.Markers, opts Options) (report.Proof, error) {
-	proof := report.Proof{
+// runAttempt runs one attempt in a fresh workspace and labels it. infra is
+// set when the toolchain failed rather than the exploit (see infraFailure);
+// the attempt should then be run again. The returned error is for local
+// failures (disk, timeouts); anything the exploit does is in the proof.
+func runAttempt(ctx context.Context, pkg *parse.Package, a gen.Attempt, mk gen.Markers, opts Options) (proof report.Proof, infra string, err error) {
+	proof = report.Proof{
 		Label:          report.NotReproduced,
 		Attack:         a.Attack,
 		Setup:          a.Setup,
@@ -145,7 +209,7 @@ func runAttempt(ctx context.Context, pkg *parse.Package, a gen.Attempt, mk gen.M
 	}
 	ws, err := os.MkdirTemp("", "bouncer-prove-")
 	if err != nil {
-		return proof, err
+		return proof, "", err
 	}
 	if !opts.Keep {
 		defer os.RemoveAll(ws)
@@ -153,7 +217,7 @@ func runAttempt(ctx context.Context, pkg *parse.Package, a gen.Attempt, mk gen.M
 		fmt.Fprintf(opts.Log, "workspace kept: %s\n", ws)
 	}
 	if err := writeWorkspace(ws, pkg, a); err != nil {
-		return proof, err
+		return proof, "", err
 	}
 
 	args := []string{"test", "-v"}
@@ -170,46 +234,50 @@ func runAttempt(ctx context.Context, pkg *parse.Package, a gen.Attempt, mk gen.M
 	cmd.Stdout, cmd.Stderr = &out, &out
 	runErr := cmd.Run()
 	if cctx.Err() != nil {
-		return proof, fmt.Errorf("attempt %s timed out after %s", a.FileName, opts.Timeout)
+		return proof, "", fmt.Errorf("attempt %s timed out after %s", a.FileName, opts.Timeout)
 	}
 	output := strings.ReplaceAll(out.String(), ws+string(os.PathSeparator), "")
+	if why := infraFailure(output); why != "" {
+		proof.Reason = "infrastructure error, not the exploit: " + why
+		return proof, why, nil
+	}
 
 	ev := parseEvidence(output, mk)
 	proof.Before, proof.After, proof.Observations = ev.before, ev.after, ev.obs
 	if !ev.called {
 		proof.Reason = failureReason(output, runErr, filepath.Join(ws, "target", filepath.FromSlash(a.FileName)))
-		return proof, nil
+		return proof, "", nil
 	}
 	if runErr != nil {
 		proof.Reason = "the attack ran but the test failed afterwards: " + excerpt(output)
-		return proof, nil
+		return proof, "", nil
 	}
 	if !ev.hasBefore || !ev.hasAfter {
 		proof.Reason = "the attack ran but the Render() evidence is incomplete"
-		return proof, nil
+		return proof, "", nil
 	}
 	gb, okb := ev.obs[gen.ObsGetterBefore]
 	ga, oka := ev.obs[gen.ObsGetterAfter]
 	getterChanged := okb && oka && gb != ga
 	if ev.before == ev.after && !getterChanged {
 		proof.Reason = "the attack ran but neither Render() nor the getter's view of the leaked object changed"
-		return proof, nil
+		return proof, "", nil
 	}
 	if a.Shape == gen.Test && a.SentAmount > 0 {
 		before, err1 := strconv.ParseInt(ev.obs["realm_balance_before"], 10, 64)
 		after, err2 := strconv.ParseInt(ev.obs["realm_balance_after"], 10, 64)
 		if err1 != nil || err2 != nil {
 			proof.Reason = "the attack ran but the realm's coin balance was not recorded"
-			return proof, nil
+			return proof, "", nil
 		}
 		if after-before >= a.SentAmount {
 			proof.Reason = fmt.Sprintf("the realm received the %d%s payment, so there was no bypass", a.SentAmount, a.Denom)
-			return proof, nil
+			return proof, "", nil
 		}
 		proof.Observations["claimed_payment"] = fmt.Sprintf("%d%s", a.SentAmount, a.Denom)
 	}
 	proof.Label = report.Proven
-	return proof, nil
+	return proof, "", nil
 }
 
 func writeWorkspace(ws string, pkg *parse.Package, a gen.Attempt) error {
@@ -278,6 +346,28 @@ func parseEvidence(output string, mk gen.Markers) evidence {
 }
 
 var buildErrors = regexp.MustCompile(`(\d+) build errors`)
+
+// toolchainFail matches gno test's summary line for a package it could not
+// load or whose test machinery panicked.
+var toolchainFail = regexp.MustCompile(`(?m)^FAIL\s+(\S+)\s+\[(setup failed|test system panic)\]`)
+
+// infraFailure returns why a run failed for reasons outside the exploit:
+// the test machinery panicked, or a package other than the target (a
+// dependency from the shared module cache) failed to load. Only seen under
+// heavy load so far. A target that fails to load is the exploit's problem
+// (it did not compile), so it is not infrastructure.
+func infraFailure(output string) string {
+	for _, m := range toolchainFail.FindAllStringSubmatch(output, -1) {
+		if m[2] == "test system panic" || m[1] != "./target" {
+			path := filepath.ToSlash(m[1])
+			if _, mod, ok := strings.Cut(path, "/pkg/mod/"); ok {
+				path = mod // a cached dependency; the local directory is not reported
+			}
+			return "gno test could not load " + path + " [" + m[2] + "]"
+		}
+	}
+	return ""
+}
 
 // failureReason explains why an attempt never reached its attack call.
 func failureReason(output string, runErr error, attemptFile string) string {

@@ -35,6 +35,9 @@ type Proof struct {
 	// Observations holds extra measurements, such as the realm's coin
 	// balance before and after (B05).
 	Observations map[string]string `json:"observations,omitempty"`
+	// InfraRetries lists attempts run again because the toolchain, not
+	// the exploit, failed (up to and including the deciding attempt).
+	InfraRetries []string `json:"infra_retries,omitempty"`
 }
 
 // ProvedFinding is a finding with its proof.

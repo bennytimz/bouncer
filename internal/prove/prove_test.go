@@ -263,3 +263,74 @@ func TestToolVersionIsARegistryToken(t *testing.T) {
 		t.Fatal("fingerprint not deterministic")
 	}
 }
+
+func TestInfraFailure(t *testing.T) {
+	cases := map[string]string{
+		"FAIL    ./../../home/u/.config/gno/pkg/mod/gno.land/p/nt/avl/v0 \t[setup failed]\n": "gno test could not load gno.land/p/nt/avl/v0 [setup failed]",
+		"FAIL    ./target \t[test system panic]\n":                                         "gno test could not load ./target [test system panic]",
+		"FAIL    ./target \t[setup failed]\n":                                              "", // the exploit did not compile
+		"--- FAIL: TestX\nFAIL    ./target \t1.2s\n":                                      "",
+		"ok      ./target \t1.2s\n":                                                         "",
+	}
+	for out, want := range cases {
+		if got := infraFailure(out); got != want {
+			t.Errorf("infraFailure(%q) = %q, want %q", out, got, want)
+		}
+	}
+}
+
+// A parallel run labels findings exactly as a sequential one.
+func TestParallelMatchesSequential(t *testing.T) {
+	if _, err := exec.LookPath("gno"); err != nil {
+		t.Skip("gno not installed")
+	}
+	pkg, err := parse.LoadDir("../../demo/vault/v1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fs := rules.Run(pkg, rules.All())
+	seq, err := Prove(context.Background(), pkg, fs, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	par, err := Prove(context.Background(), pkg, fs, Options{Parallel: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range seq.Findings {
+		s, p := seq.Findings[i].Proof, par.Findings[i].Proof
+		if s.Label != p.Label || s.Attempts != p.Attempts || s.Before != p.Before || s.After != p.After {
+			t.Fatalf("finding %d: sequential %s/%d, parallel %s/%d", i, s.Label, s.Attempts, p.Label, p.Attempts)
+		}
+	}
+}
+
+// An attempt that hits a toolchain load failure is run again, and the
+// retry is recorded; it is not labelled NOT REPRODUCED.
+func TestInfraErrorIsRetried(t *testing.T) {
+	realGno, err := exec.LookPath("gno")
+	if err != nil {
+		t.Skip("gno not installed")
+	}
+	dir := t.TempDir()
+	fake := filepath.Join(dir, "gno")
+	script := "#!/bin/sh\nif [ ! -e " + dir + "/failed ]; then touch " + dir + "/failed\n" +
+		"echo 'FAIL    ./../../x/.config/gno/pkg/mod/gno.land/p/nt/avl/v0 \t[setup failed]'; exit 1; fi\n" +
+		"exec " + realGno + " \"$@\"\n"
+	if err := os.WriteFile(fake, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	pkg, err := parse.LoadDir("../../demo/vault/v1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep, err := Prove(context.Background(), pkg, rules.Run(pkg, rules.All()), Options{Gno: fake, MaxAttempts: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := rep.Findings[0].Proof
+	if p.Label != report.Proven || len(p.InfraRetries) != 1 ||
+		!strings.HasSuffix(p.InfraRetries[0], ": gno test could not load gno.land/p/nt/avl/v0 [setup failed]") {
+		t.Fatalf("label %s, retries %q", p.Label, p.InfraRetries)
+	}
+}

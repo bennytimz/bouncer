@@ -94,6 +94,7 @@ func proveCmd(args []string, stdout, stderr io.Writer) int {
 	fs.SetOutput(stderr)
 	gnoBin := fs.String("gno", "gno", "gno binary")
 	maxAttempts := fs.Int("max-attempts", 12, "maximum exploit attempts per finding")
+	parallel := fs.Int("parallel", 1, "attempts of one finding run at once (1-4; each gno test process uses a lot of memory)")
 	keep := fs.Bool("keep", false, "keep temporary workspaces")
 	quiet := fs.Bool("q", false, "no progress output on stderr")
 	if err := fs.Parse(args); err != nil {
@@ -108,7 +109,11 @@ func proveCmd(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "bouncer: %v\n", err)
 		return 1
 	}
-	opts := prove.Options{Gno: *gnoBin, MaxAttempts: *maxAttempts, Keep: *keep}
+	if *parallel < 1 || *parallel > prove.MaxParallel {
+		fmt.Fprintf(os.Stderr, "prove: -parallel must be 1 to %d\n", prove.MaxParallel)
+		os.Exit(2)
+	}
+	opts := prove.Options{Gno: *gnoBin, MaxAttempts: *maxAttempts, Keep: *keep, Parallel: *parallel}
 	if !*quiet {
 		opts.Log = stderr
 	}

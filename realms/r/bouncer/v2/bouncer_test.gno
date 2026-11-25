@@ -266,14 +266,17 @@ func TestCheckPolicies(cur realm, t *testing.T) {
 	attest(cur, "gno.land/r/demo/crit", hash("c"), "B05,critical,PROVEN,a.gno,3", "")
 	attest(cur, "gno.land/r/demo/deps", hash("c"), "", "d,gno.land/p/demo/unscanned")
 
+	attest(cur, "gno.land/r/demo/med", hash("c"), "B99,medium,PROVEN,a.gno,3", "")
+
 	cases := []struct {
 		pkg              string
 		strict, standard bool
 	}{
 		{"gno.land/r/demo/clean", true, true},
-		{"gno.land/r/demo/warn", true, true},  // 90, warnings only
-		{"gno.land/r/demo/high", false, true}, // 75, PROVEN High
+		{"gno.land/r/demo/warn", true, true},   // 90, warnings only
+		{"gno.land/r/demo/high", false, false}, // 75 but red: PROVEN High
 		{"gno.land/r/demo/crit", false, false},
+		{"gno.land/r/demo/med", false, true},  // PROVEN medium: 95, not red
 		{"gno.land/r/demo/deps", false, true}, // unverified dependency
 		{"gno.land/r/demo/unknown", false, false},
 	}
@@ -281,9 +284,12 @@ func TestCheckPolicies(cur realm, t *testing.T) {
 		uassert.Equal(t, c.strict, Check(c.pkg, Strict()), c.pkg+" strict")
 		uassert.Equal(t, c.standard, Check(c.pkg, Standard()), c.pkg+" standard")
 	}
-	custom := Custom(50).WithProvenCritical()
-	uassert.True(t, Check("gno.land/r/demo/crit", custom))
-	uassert.False(t, Check("gno.land/r/demo/high", custom)) // PROVEN High not allowed
+	// No policy accepts red, however loose.
+	loose := Custom(0).WithProvenMedium().WithOpenDisputes()
+	uassert.False(t, Check("gno.land/r/demo/high", loose))
+	uassert.False(t, Check("gno.land/r/demo/crit", loose))
+	uassert.True(t, Check("gno.land/r/demo/med", loose))
+	uassert.False(t, Check("gno.land/r/demo/med", Custom(0)))
 }
 
 func TestAdminTransfer(cur realm, t *testing.T) {
@@ -313,7 +319,7 @@ func TestRender(cur realm, t *testing.T) {
 	home := Render("")
 	uassert.True(t, strings.Contains(home, `<gno-form exec="RequestScan">`))
 	uassert.True(t, strings.Contains(home, Disclaimer))
-	uassert.True(t, strings.Contains(home, "/bouncer/v1:realm/"+v1))
+	uassert.True(t, strings.Contains(home, "/bouncer/v2:realm/"+v1))
 
 	page := Render("realm/" + v1)
 	uassert.True(t, strings.Contains(page, "## 60 / 100 · Grade C · 🔴 Not recommended for integration"))

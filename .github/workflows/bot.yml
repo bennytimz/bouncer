@@ -9,6 +9,12 @@ name: bot
 #            attestation links to them by hash.
 #   submit   signs Attest / AddDetail / CloseRequest with the bot key.
 #
+# Run by hand with "dependencies" checked, it also scans and attests every
+# package imported (directly or not) by the roots in DEPENDENCY_ROOTS, such
+# as gno.land/p/nt/avl/v0, so they earn a status from a real scan instead
+# of counting as unverified. Unchanged ones (same source, rules and prover)
+# are skipped. The roots themselves are only attested through requests.
+#
 # Secrets (testnet-only key, never a mainnet key):
 #   BOUNCER_BOT_MNEMONIC   the bot key's mnemonic
 #   BOUNCER_KEY_PASSWORD   any password; only encrypts the runner's temporary keybase
@@ -17,6 +23,11 @@ on:
   schedule:
     - cron: "*/30 * * * *"
   workflow_dispatch:
+    inputs:
+      dependencies:
+        description: Also scan and attest the dependencies of our deployed realms
+        type: boolean
+        default: false
 
 permissions:
   contents: write # push reports to the `reports` branch
@@ -32,6 +43,11 @@ env:
   RPC: https://rpc.onyx.testnets.gno.land:443
   CHAIN_ID: onyx-1
   REGISTRY: gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v1
+  DEPENDENCY_ROOTS: >-
+    gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v1,
+    gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1,
+    gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v2,
+    gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/grounds
 
 jobs:
   bot:
@@ -41,6 +57,8 @@ jobs:
       # Cheap check first, so an idle run costs seconds, not a toolchain setup.
       - name: Any open requests?
         id: check
+        env:
+          DEPENDENCIES: ${{ inputs.dependencies }}
         run: |
           data=$(printf '%s.OpenRequestsText(1)' "$REGISTRY" | od -An -tx1 | tr -d ' \n')
           resp=$(curl -sf --max-time 30 "$RPC/abci_query?path=%22vm/qeval%22&data=0x$data")
@@ -50,20 +68,22 @@ jobs:
           if r["Error"]:
               sys.exit("query failed: " + (r["Log"] or "").splitlines()[0])
           print("no" if base64.b64decode(r["Data"] or "") == b"(\"\" string)" else "yes")')
-          echo "open=$open" >> "$GITHUB_OUTPUT"
           echo "open requests: $open"
+          run=$open
+          if [ "$DEPENDENCIES" = true ]; then run=yes; echo "dependencies: yes"; fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
 
-      - if: steps.check.outputs.open == 'yes'
+      - if: steps.check.outputs.run == 'yes'
         uses: actions/checkout@v5
 
-      - if: steps.check.outputs.open == 'yes'
+      - if: steps.check.outputs.run == 'yes'
         uses: actions/setup-go@v6
         with:
           go-version: ${{ env.GO_VERSION }}
           cache-dependency-path: go.mod
 
       - name: Restore gno toolchain
-        if: steps.check.outputs.open == 'yes'
+        if: steps.check.outputs.run == 'yes'
         id: gno-toolchain
         uses: actions/cache@v4
         with:
@@ -74,7 +94,7 @@ jobs:
           key: gno-bot-${{ runner.os }}-go${{ env.GO_VERSION }}-${{ env.GNO_COMMIT }}
 
       - name: Build gno toolchain
-        if: steps.check.outputs.open == 'yes' && steps.gno-toolchain.outputs.cache-hit != 'true'
+        if: steps.check.outputs.run == 'yes' && steps.gno-toolchain.outputs.cache-hit != 'true'
         run: |
           git init -q ~/gno
           cd ~/gno
@@ -84,7 +104,7 @@ jobs:
           make install.gno install.gnokey
 
       - name: Gno module cache
-        if: steps.check.outputs.open == 'yes'
+        if: steps.check.outputs.run == 'yes'
         uses: actions/cache@v4
         with:
           path: ~/.config/gno/pkg/mod
@@ -92,21 +112,25 @@ jobs:
           restore-keys: gnomod-bot-${{ env.GNO_COMMIT }}-
 
       - name: Build bouncer
-        if: steps.check.outputs.open == 'yes'
+        if: steps.check.outputs.run == 'yes'
         run: |
           echo "$HOME/go/bin" >> "$GITHUB_PATH"
           go build -o "$RUNNER_TEMP/bouncer" ./cmd/bouncer
 
       - name: Prepare (scan and prove; no secrets)
-        if: steps.check.outputs.open == 'yes'
+        if: steps.check.outputs.run == 'yes'
+        env:
+          DEPENDENCIES: ${{ inputs.dependencies }}
         run: |
+          roots=""
+          if [ "$DEPENDENCIES" = true ]; then roots=$(printf '%s' "$DEPENDENCY_ROOTS" | tr -d ' '); fi
           "$RUNNER_TEMP/bouncer" bot prepare \
             -rpc "$RPC" -registry "$REGISTRY" -work bot-work \
             -report-url-base "https://raw.githubusercontent.com/${{ github.repository }}/reports" \
-            -toolchain "$TOOLCHAIN"
+            -toolchain "$TOOLCHAIN" -deps-of "$roots"
 
       - name: Publish reports
-        if: steps.check.outputs.open == 'yes' && hashFiles('bot-work/reports/*.json') != ''
+        if: steps.check.outputs.run == 'yes' && hashFiles('bot-work/reports/*.json') != ''
         run: |
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -124,7 +148,7 @@ jobs:
           git push -q origin reports
 
       - name: Submit (sign with the bot key)
-        if: steps.check.outputs.open == 'yes'
+        if: steps.check.outputs.run == 'yes'
         env:
           BOUNCER_BOT_MNEMONIC: ${{ secrets.BOUNCER_BOT_MNEMONIC }}
           BOUNCER_KEY_PASSWORD: ${{ secrets.BOUNCER_KEY_PASSWORD }}
@@ -139,7 +163,7 @@ jobs:
           rm -rf "$home"
 
       - name: Keep plans and results
-        if: always() && steps.check.outputs.open == 'yes'
+        if: always() && steps.check.outputs.run == 'yes'
         uses: actions/upload-artifact@v4
         with:
           name: bot-work-${{ github.run_id }}

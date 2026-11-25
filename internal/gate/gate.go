@@ -19,33 +19,19 @@ const (
 	DepUnverified = "unverified"
 )
 
-// Policy mirrors the registry's Policy. Disputes do not apply: there is
-// no attestation yet to dispute.
-type Policy struct {
-	Name                string
-	MinScore            int
-	AllowProvenCritical bool
-	AllowProvenOther    bool
-	RequireVerifiedDeps bool
-}
-
-// Strict and Standard are the registry's policies of the same names.
-func Strict() Policy { return Policy{Name: "strict", MinScore: 90, RequireVerifiedDeps: true} }
-
-func Standard() Policy { return Policy{Name: "standard", MinScore: 75, AllowProvenOther: true} }
-
-// Custom is the registry's Custom(minScore): no PROVEN findings at all.
-func Custom(minScore int) Policy { return Policy{Name: "custom", MinScore: minScore} }
+// Policy is the registry's policy (internal/score). Disputes do not apply
+// here: there is no attestation yet to dispute.
+type Policy = score.Policy
 
 // PolicyByName returns strict, standard or custom (at minScore).
 func PolicyByName(name string, minScore int) (Policy, error) {
 	switch name {
 	case "strict":
-		return Strict(), nil
+		return score.Strict(), nil
 	case "standard":
-		return Standard(), nil
+		return score.Standard(), nil
 	case "custom":
-		return Custom(minScore), nil
+		return score.Custom(minScore), nil
 	}
 	return Policy{}, fmt.Errorf("unknown policy %q (strict, standard or custom)", name)
 }
@@ -101,15 +87,10 @@ func Evaluate(pkg string, fs []report.ProvedFinding, proved bool, deps []Dep, de
 	r.Grade = score.Grade(r.Score)
 	r.Verdict = score.Verdict(sf)
 
-	if r.Score < p.MinScore {
-		r.Reasons = append(r.Reasons, fmt.Sprintf("score %d is below the policy minimum %d", r.Score, p.MinScore))
-	}
+	r.Reasons = score.Refusals(p, sf, d)
 	for _, f := range fs {
-		if f.Proof.Label != report.Proven {
-			continue
-		}
-		crit := f.Severity == score.Critical
-		if (crit && !p.AllowProvenCritical) || (!crit && !p.AllowProvenOther) {
+		refused := f.Severity == score.Critical || f.Severity == score.High || !p.AllowProvenMedium
+		if f.Proof.Label == report.Proven && refused {
 			r.Reasons = append(r.Reasons, fmt.Sprintf("PROVEN %s %s at %s:%d", f.Severity, f.Rule, f.File, f.Line))
 		}
 	}

@@ -23,17 +23,15 @@ checks it against a policy, as the registry's Check() would. Exits 0 if
 every package passes, 1 if any fails, 2 on errors.
 `
 
-// defaultCustomMin is the gate's default bar: grade B or better, and no
-// PROVEN finding of any severity. (The registry's Standard allows PROVEN
-// high findings; a CI gate should not, by default.)
+// defaultCustomMin is custom's minimum score when -min-score is not given.
 const defaultCustomMin = 75
 
 func gateCmd(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("gate", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	fs.Usage = func() { fmt.Fprint(stderr, gateUsage); fs.PrintDefaults() }
-	policyName := fs.String("policy", "custom", "custom (no PROVEN findings, score >= -min-score), strict or standard (as the registry defines them)")
-	minScore := fs.Int("min-score", -1, "minimum score (default: 75 for custom, the policy's own for strict and standard)")
+	policyName := fs.String("policy", "standard", "standard (score >= 75, no PROVEN Critical or High), strict (score >= 90, no PROVEN findings, verified dependencies) or custom (no PROVEN findings, score >= -min-score)")
+	minScore := fs.Int("min-score", -1, "minimum score (default: the policy's own; 75 for custom)")
 	doProve := fs.Bool("prove", true, "run generated exploits (needs gno); without it every finding is a STATIC WARNING")
 	gnoBin := fs.String("gno", "gno", "gno binary")
 	parallel := fs.Int("parallel", 1, "attempts of one finding run at once (1-4)")

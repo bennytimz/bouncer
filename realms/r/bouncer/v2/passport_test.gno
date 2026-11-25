@@ -283,3 +283,25 @@ func TestHuntersLink(t *testing.T) {
 	uassert.True(t, strings.Contains(Render("hunters"), "(/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/grounds)"), Render("hunters"))
 	uassert.True(t, strings.Contains(Render(""), "[hunters board](/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/grounds)"), "noticeboard link")
 }
+
+// The demo: vault/v2 imports avl. Unattested, avl is unverified and
+// Strict refuses v2; once avl's own scan is attested clean, Strict accepts
+// it, with no name-based trust anywhere.
+func TestStrictAcceptsV2OnceItsDependenciesAreAttested(cur realm, t *testing.T) {
+	reset()
+	addBot(cur)
+	v1 := "gno.land/r/" + alice.String() + "/vault/v1"
+	v2 := "gno.land/r/" + alice.String() + "/vault/v2"
+	attest(cur, v1, hash("c"), "B01,high,PROVEN,vault.gno,69", "d,gno.land/p/nt/avl/v0")
+	attest(cur, v2, hash("c"), "", "d,gno.land/p/nt/avl/v0")
+	uassert.False(t, Check(v2, Strict()))  // avl unverified
+	uassert.True(t, Check(v2, Standard())) // 98: one unverified dependency
+	uassert.False(t, Check(v1, Standard()))
+
+	attest(cur, "gno.land/p/nt/avl/v0", hash("c"), "", "")
+	uassert.True(t, Check(v2, Strict()))
+	s, _ := Score(v2)
+	uassert.Equal(t, 100, s)
+	uassert.False(t, Check(v1, Strict()))
+	uassert.False(t, Check(v1, Standard()))
+}

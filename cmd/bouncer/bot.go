@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/bennytimz/bouncer/internal/bot"
@@ -47,6 +48,14 @@ func botCmd(args []string, stdout, stderr io.Writer) int {
 		fs.StringVar(&prep.ReportURLBase, "report-url-base", "", "base URL the reports are published at (<base>/<hash>.json); required")
 		fs.StringVar(&prep.Toolchain, "toolchain", "", "gno toolchain version recorded in attestations; required")
 		fs.IntVar(&prep.Limit, "limit", 5, "requests per run")
+		fs.Func("deps-of", "also scan and attest the on-chain import tree of these packages (comma-separated; the packages themselves are not attested)", func(v string) error {
+			for _, p := range strings.Split(v, ",") {
+				if p = strings.TrimSpace(p); p != "" {
+					prep.DepsOf = append(prep.DepsOf, p)
+				}
+			}
+			return nil
+		})
 		fs.StringVar(&prep.Prove.Gno, "gno", "gno", "gno binary")
 		fs.DurationVar(&prep.Prove.Timeout, "attempt-timeout", 3*time.Minute, "time limit per exploit attempt")
 	}

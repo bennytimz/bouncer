@@ -12,6 +12,7 @@ import (
 	"github.com/bennytimz/bouncer/internal/parse"
 	"github.com/bennytimz/bouncer/internal/report"
 	"github.com/bennytimz/bouncer/internal/rules"
+	"github.com/bennytimz/bouncer/internal/score"
 )
 
 func finding(rule, sev, label string) report.ProvedFinding {
@@ -27,6 +28,8 @@ func TestEvaluatePolicies(t *testing.T) {
 	provenCrit := []report.ProvedFinding{finding("B05", "critical", report.Proven)}
 	verified := []Dep{{Path: "gno.land/p/nt/avl/v0", Direct: true, Status: DepVerified}}
 	atRisk := []Dep{{Path: "gno.land/r/x/y", Direct: true, Status: DepAtRisk}}
+	provenMed := []report.ProvedFinding{finding("B99", "medium", report.Proven)}
+	strict, standard, custom := score.Strict(), score.Standard(), score.Custom(75)
 	cases := []struct {
 		name   string
 		fs     []report.ProvedFinding
@@ -36,16 +39,18 @@ func TestEvaluatePolicies(t *testing.T) {
 		score  int
 		pass   bool
 	}{
-		{"clean, custom", nil, nil, false, Custom(75), 100, true},
-		{"proven high fails custom", provenHigh, nil, false, Custom(75), 75, false},
-		{"proven high passes standard (as the registry)", provenHigh, nil, false, Standard(), 75, true},
-		{"proven critical fails standard", provenCrit, nil, false, Standard(), 60, false},
-		{"critical warning: 85 passes custom 75", warnCrit, nil, false, Custom(75), 85, true},
-		{"critical warning fails strict on score", warnCrit, verified, true, Strict(), 85, false},
-		{"strict needs deps checked", nil, nil, false, Strict(), 100, false},
-		{"strict with verified deps", nil, verified, true, Strict(), 100, true},
-		{"direct at-risk dep costs 10 and fails strict", nil, atRisk, true, Strict(), 90, false},
-		{"at-risk dep passes custom 75", nil, atRisk, true, Custom(75), 90, true},
+		{"clean, standard", nil, nil, false, standard, 100, true},
+		{"proven high fails standard (red)", provenHigh, nil, false, standard, 75, false},
+		{"proven high fails the loosest custom", provenHigh, nil, false, score.Custom(0).WithProvenMedium(), 75, false},
+		{"proven critical fails standard", provenCrit, nil, false, standard, 60, false},
+		{"proven medium passes standard", provenMed, nil, false, standard, 95, true},
+		{"proven medium fails custom", provenMed, nil, false, custom, 95, false},
+		{"critical warning: 85 passes standard", warnCrit, nil, false, standard, 85, true},
+		{"critical warning fails strict on score", warnCrit, verified, true, strict, 85, false},
+		{"strict needs deps checked", nil, nil, false, strict, 100, false},
+		{"strict with verified deps", nil, verified, true, strict, 100, true},
+		{"direct at-risk dep costs 10 and fails strict", nil, atRisk, true, strict, 90, false},
+		{"at-risk dep passes standard", nil, atRisk, true, standard, 90, true},
 	}
 	for _, c := range cases {
 		r := Evaluate("gno.land/r/x/v", c.fs, true, c.deps, c.depsOK, c.p)
@@ -59,7 +64,7 @@ func TestEvaluatePolicies(t *testing.T) {
 }
 
 func TestMarkdownEscapes(t *testing.T) {
-	r := Evaluate("gno.land/r/x/v", []report.ProvedFinding{finding("B01", "high", report.Proven)}, true, nil, false, Custom(75))
+	r := Evaluate("gno.land/r/x/v", []report.ProvedFinding{finding("B01", "high", report.Proven)}, true, nil, false, score.Standard())
 	md := Markdown([]Result{r})
 	for _, want := range []string{"❌ fail", `do x \| y`, "a &lt;b&gt;", "PROVEN", "not a guarantee of safety"} {
 		if !strings.Contains(md, want) {
@@ -129,7 +134,7 @@ func TestCheckDeps(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
-	if r := Evaluate(pkg.Path, nil, true, got, true, Strict()); r.Pass || r.Score != 90 {
+	if r := Evaluate(pkg.Path, nil, true, got, true, score.Strict()); r.Pass || r.Score != 90 {
 		t.Errorf("strict: %+v", r)
 	}
 	c.api = 1

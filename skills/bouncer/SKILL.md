@@ -31,10 +31,11 @@ go install github.com/bennytimz/bouncer/cmd/bouncer@latest
 
 bouncer scan -format text ./path/to/realm   # static findings, fast
 bouncer prove ./path/to/realm > proof.json  # runs generated exploits (one gno test at a time)
-bouncer gate ./path/to/realm                # pass/fail: no PROVEN finding, score >= 75
+bouncer gate ./path/to/realm                # pass/fail: score >= 75, no PROVEN Critical or High
 ```
 
-`bouncer gate` exits 0 (pass), 1 (fail) or 2 (could not run). Useful flags:
+`bouncer gate` uses the registry's `Standard()` policy by default and exits 0
+(pass), 1 (fail) or 2 (could not run). Useful flags:
 `-policy strict|standard|custom`, `-min-score N`, `-prove=false` (scan only),
 `-deps` (dependency trust from the registry), `-format json|markdown`.
 
@@ -52,14 +53,14 @@ longer matches. Fix the cause.
 ## 2. Check a realm before integrating it
 
 With gnomcp (https://mcp.gno.dev). The registry realm is
-`gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v1` on the
+`gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2` on the
 Gno testnet (onyx-1, which may need `gno_connect` with
 `https://latest.testnets.gno.land`).
 
 - Verdict for a policy: `gno_eval` with `path` = registry and
-  `expr` = `Check("<pkgpath>", Strict())`. Or use `Custom(75)`, which
-  allows no PROVEN finding. `Standard()` allows a PROVEN High finding, so
-  don't use it to decide on integration.
+  `expr` = `Check("<pkgpath>", Standard())` (score ≥ 75, no PROVEN Critical
+  or High) or `Strict()` (score ≥ 90, no PROVEN findings, every dependency
+  verified, no open disputes). No policy accepts a red verdict.
 - Score: `expr` = `Score("<pkgpath>")` returns `(score, attested)`.
 - The Passport (findings, fixes, exploit evidence, version history):
   `gno_render` with `realm` = registry and `path` = `:realm/<pkgpath>`.
@@ -71,16 +72,16 @@ Gno testnet (onyx-1, which may need `gno_connect` with
 From your own realm, check at call time:
 
 ```go
-import bouncer "gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v1"
+import bouncer "gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2"
 
-if !bouncer.Check(pkgpath, bouncer.Strict()) {
+if !bouncer.Check(pkgpath, bouncer.Standard()) {
 	panic("dependency did not pass Bouncer")
 }
 ```
 
 Build policies with the constructors (`Strict()`, `Standard()`,
-`Custom(n).WithProvenOther()`): a `bouncer.Policy{...}` literal in another
-realm panics.
+`Custom(n).WithProvenMedium().WithVerifiedDeps()`): a `bouncer.Policy{...}`
+literal in another realm panics.
 
 ## Rules and fixes
 

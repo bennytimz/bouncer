@@ -70,14 +70,15 @@ func ByAuthor(addr address) []string {
 	return out
 }
 
-// Policy is an integration policy for Check. The zero value is the most
-// conservative: no PROVEN findings, no open disputes, any score.
+// Policy is an integration policy for Check. No policy accepts a red
+// verdict: a PROVEN Critical or High finding fails every policy, and there
+// is no option to allow it. The zero value is the most conservative: no
+// PROVEN findings at all, no open disputes, any score.
 type Policy struct {
 	MinScore int
-	// AllowProvenCritical and AllowProvenOther permit PROVEN findings of
-	// critical, or of high and medium, severity.
-	AllowProvenCritical bool
-	AllowProvenOther    bool
+	// AllowProvenMedium permits PROVEN medium findings (which do not make
+	// the verdict red).
+	AllowProvenMedium bool
 	// RequireVerifiedDeps forbids at-risk and unverified dependencies.
 	RequireVerifiedDeps bool
 	AllowOpenDisputes   bool
@@ -89,26 +90,24 @@ func Strict() Policy {
 	return Policy{MinScore: 90, RequireVerifiedDeps: true}
 }
 
-// Standard: score 75 or more and no PROVEN Critical.
+// Standard: score 75 or more and no PROVEN Critical or High finding.
+// Open disputes are tolerated.
 func Standard() Policy {
-	return Policy{MinScore: 75, AllowProvenOther: true, AllowOpenDisputes: true}
+	return Policy{MinScore: 75, AllowProvenMedium: true, AllowOpenDisputes: true}
 }
 
 // Custom starts a policy at minScore that is otherwise as strict as the
 // zero value; loosen it with the With methods:
 //
-//	bouncer.Custom(60).WithProvenOther().WithOpenDisputes()
+//	bouncer.Custom(60).WithProvenMedium().WithOpenDisputes()
 //
 // Other realms must build policies this way: the VM refuses to allocate a
 // Bouncer type in a foreign realm, so a bouncer.Policy{...} literal written
 // in another realm panics.
 func Custom(minScore int) Policy { return Policy{MinScore: minScore} }
 
-// WithProvenCritical allows PROVEN critical findings.
-func (p Policy) WithProvenCritical() Policy { p.AllowProvenCritical = true; return p }
-
-// WithProvenOther allows PROVEN high and medium findings.
-func (p Policy) WithProvenOther() Policy { p.AllowProvenOther = true; return p }
+// WithProvenMedium allows PROVEN medium findings.
+func (p Policy) WithProvenMedium() Policy { p.AllowProvenMedium = true; return p }
 
 // WithVerifiedDeps requires every dependency to be verified.
 func (p Policy) WithVerifiedDeps() Policy { p.RequireVerifiedDeps = true; return p }
@@ -120,24 +119,31 @@ func (p Policy) WithOpenDisputes() Policy { p.AllowOpenDisputes = true; return p
 // An unattested package never passes.
 func Check(pkgpath string, p Policy) bool {
 	a, ok := Latest(pkgpath)
-	if !ok || a.Score < p.MinScore {
-		return false
-	}
-	for _, f := range a.Findings {
-		if f.Label != LabelProven {
-			continue
-		}
-		if f.Severity == SeverityCritical && !p.AllowProvenCritical {
-			return false
-		}
-		if f.Severity != SeverityCritical && !p.AllowProvenOther {
-			return false
-		}
-	}
-	if p.RequireVerifiedDeps && (a.Deps.DirectAtRisk > 0 || a.Deps.IndirectAtRisk > 0 || a.Deps.Unverified > 0) {
+	if !ok || !allows(p, a.Score, a.Findings, a.Deps) {
 		return false
 	}
 	if !p.AllowOpenDisputes && hasOpenDispute(pkgpath, "") {
+		return false
+	}
+	return true
+}
+
+// allows is the policy decision on a score, findings and dependency counts
+// (disputes aside). bouncer gate's Go copy (internal/score) must decide the
+// same; TestMatchesRealm checks it.
+func allows(p Policy, score int, fs []Finding, d Deps) bool {
+	if verdictOf(fs) == VerdictNotRecommended {
+		return false // a red verdict never passes
+	}
+	if score < p.MinScore {
+		return false
+	}
+	for _, f := range fs {
+		if f.Label == LabelProven && !p.AllowProvenMedium {
+			return false // only medium can be PROVEN here
+		}
+	}
+	if p.RequireVerifiedDeps && (d.DirectAtRisk > 0 || d.IndirectAtRisk > 0 || d.Unverified > 0) {
 		return false
 	}
 	return true

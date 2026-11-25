@@ -51,6 +51,17 @@ type Plan struct {
 	Attest     *AttestArgs `json:"attest,omitempty"`
 	Details    []Detail    `json:"details,omitempty"`
 	ReportFile string      `json:"report_file,omitempty"` // relative to the work dir
+	// Dependency marks a package scanned for DepsOf, without a request
+	// (RequestID "0"). Its only action is attest.
+	Dependency bool `json:"dependency,omitempty"`
+}
+
+// label names the plan in logs.
+func (p Plan) label() string {
+	if p.Dependency {
+		return "dependency " + p.PkgPath
+	}
+	return "request " + p.RequestID
 }
 
 // AttestArgs are the arguments of the registry's Attest.
@@ -96,14 +107,21 @@ type PrepareConfig struct {
 	ReportURLBase string // the report is published at <base>/<hash>.json
 	Toolchain     string // gno version the exploits run on
 	Limit         int    // requests per run
-	Prove         prove.Options
-	Log           io.Writer
+	// DepsOf lists root packages whose on-chain import trees are scanned
+	// and attested like requests, so that the packages they depend on
+	// (such as gno.land/p/nt/avl/v0) earn a status from a real scan. The
+	// roots themselves are not attested; that stays a request.
+	DepsOf []string
+	Prove  prove.Options
+	Log    io.Writer
 }
 
-// Request is an open scan request.
+// Request is an open scan request, or a dependency scanned without one
+// (ID "0", Key naming its work directory).
 type Request struct {
 	ID      string
 	PkgPath string
+	Key     string
 }
 
 var (
@@ -163,14 +181,83 @@ func Prepare(ctx context.Context, cfg PrepareConfig) ([]Plan, error) {
 		logf(cfg.Log, "request %s: %s %s", rq.ID, p.Action, p.Note)
 		plans = append(plans, p)
 	}
+	if len(cfg.DepsOf) == 0 {
+		return plans, nil
+	}
+	paths, err := dependencyList(ctx, cfg)
+	if err != nil {
+		return plans, err
+	}
+	for i, path := range paths {
+		if attesting[path] {
+			continue
+		}
+		logf(cfg.Log, "dependency %s", path)
+		p := prepareOne(ctx, cfg, Request{ID: "0", PkgPath: path, Key: fmt.Sprintf("dep-%d", i+1)})
+		if p.Action != "attest" {
+			logf(cfg.Log, "dependency %s: skipped: %s", path, p.Note)
+			continue
+		}
+		attesting[path] = true
+		p.Dependency = true
+		if err := writeJSON(filepath.Join(cfg.WorkDir, "plans", fmt.Sprintf("dep-%d.json", i+1)), p); err != nil {
+			return plans, err
+		}
+		logf(cfg.Log, "dependency %s: attest", path)
+		plans = append(plans, p)
+	}
 	return plans, nil
+}
+
+// dependencyList returns every package in the import trees of cfg.DepsOf
+// (not the roots), sorted and without duplicates.
+func dependencyList(ctx context.Context, cfg PrepareConfig) ([]string, error) {
+	roots := map[string]bool{}
+	for _, r := range cfg.DepsOf {
+		if !pkgPathRe.MatchString(r) {
+			return nil, fmt.Errorf("bad root package path %q", r)
+		}
+		roots[r] = true
+	}
+	seen := map[string]bool{}
+	for i, root := range cfg.DepsOf {
+		dir := filepath.Join(cfg.WorkDir, "roots", strconv.Itoa(i+1))
+		if _, err := cfg.Client.FetchPackage(ctx, root, dir); err != nil {
+			logf(cfg.Log, "dependencies of %s: skipped, cannot fetch it: %v", root, err)
+			continue
+		}
+		pkg, err := parse.LoadDir(dir)
+		os.RemoveAll(dir)
+		if err != nil {
+			return nil, fmt.Errorf("parsing %s: %w", root, err)
+		}
+		ds, err := walkDeps(ctx, cfg, root, deps.Imports(pkg))
+		if err != nil {
+			return nil, err
+		}
+		for _, d := range ds {
+			if !roots[d.Path] {
+				seen[d.Path] = true
+			}
+		}
+	}
+	out := make([]string, 0, len(seen))
+	for p := range seen {
+		out = append(out, p)
+	}
+	sort.Strings(out)
+	return out, nil
 }
 
 func prepareOne(ctx context.Context, cfg PrepareConfig, rq Request) Plan {
 	closeWith := func(note string) Plan {
 		return Plan{RequestID: rq.ID, PkgPath: rq.PkgPath, Action: "close", Note: clipNote(note)}
 	}
-	src := filepath.Join(cfg.WorkDir, "src", rq.ID)
+	key := rq.ID
+	if rq.Key != "" {
+		key = rq.Key
+	}
+	src := filepath.Join(cfg.WorkDir, "src", key)
 	if err := os.RemoveAll(src); err != nil {
 		return closeWith("internal error: " + err.Error())
 	}
@@ -350,7 +437,7 @@ func Submit(ctx context.Context, cfg SubmitConfig) error {
 	if err != nil {
 		return err
 	}
-	sort.Slice(files, func(i, j int) bool { return planOrder(files[i]) < planOrder(files[j]) })
+	sort.SliceStable(files, func(i, j int) bool { return planOrder(files[i]) < planOrder(files[j]) })
 	var failed []string
 	for _, file := range files {
 		resultFile := filepath.Join(cfg.WorkDir, "results", filepath.Base(file))
@@ -369,7 +456,7 @@ func Submit(ctx context.Context, cfg SubmitConfig) error {
 			return err
 		}
 		if len(res.Errors) > 0 {
-			failed = append(failed, p.RequestID)
+			failed = append(failed, p.label())
 		}
 	}
 	if len(failed) > 0 {
@@ -383,11 +470,11 @@ func submitOne(ctx context.Context, cfg SubmitConfig, p Plan) Result {
 	if p.Action == "close" {
 		if _, err := cfg.Signer.Call(ctx, cfg.Registry, "CloseRequest", p.RequestID, p.Note); err != nil {
 			res.Errors = append(res.Errors, err.Error())
-			logf(cfg.Log, "request %s: close failed: %v", p.RequestID, err)
+			logf(cfg.Log, "%s: close failed: %v", p.label(), err)
 			return res
 		}
 		res.Closed = true
-		logf(cfg.Log, "request %s: closed: %s", p.RequestID, p.Note)
+		logf(cfg.Log, "%s: closed: %s", p.label(), p.Note)
 		return res
 	}
 	a := p.Attest
@@ -400,7 +487,7 @@ func submitOne(ctx context.Context, cfg SubmitConfig, p Plan) Result {
 	out, err := cfg.Signer.Call(ctx, cfg.Registry, "Attest", args...)
 	if err != nil {
 		res.Errors = append(res.Errors, err.Error())
-		logf(cfg.Log, "request %s: attest failed: %v", p.RequestID, err)
+		logf(cfg.Log, "%s: attest failed: %v", p.label(), err)
 		return res
 	}
 	id, err := chain.Uint64Result(out)
@@ -409,7 +496,7 @@ func submitOne(ctx context.Context, cfg SubmitConfig, p Plan) Result {
 		return res
 	}
 	res.AttestationID = id
-	logf(cfg.Log, "request %s: attested %s as attestation %s", p.RequestID, p.PkgPath, id)
+	logf(cfg.Log, "%s: attested %s as attestation %s", p.label(), p.PkgPath, id)
 	for _, d := range p.Details {
 		if d.Snippet == "" && d.Exploit == "" && d.Before == "" && d.After == "" && d.Attack == "" {
 			continue
@@ -418,7 +505,7 @@ func submitOne(ctx context.Context, cfg SubmitConfig, p Plan) Result {
 			d.Snippet, d.Attack, d.Exploit, d.Before, d.After)
 		if err != nil {
 			res.Errors = append(res.Errors, fmt.Sprintf("detail %d: %v", d.Index, err))
-			logf(cfg.Log, "request %s: detail %d failed: %v", p.RequestID, d.Index, err)
+			logf(cfg.Log, "%s: detail %d failed: %v", p.label(), d.Index, err)
 		}
 	}
 	return res
@@ -428,6 +515,9 @@ func submitOne(ctx context.Context, cfg SubmitConfig, p Plan) Result {
 func validatePlan(p Plan) error {
 	if !idRe.MatchString(p.RequestID) || !pkgPathRe.MatchString(p.PkgPath) {
 		return errors.New("bad request id or package path")
+	}
+	if p.Dependency && (p.RequestID != "0" || p.Action != "attest") {
+		return errors.New("a dependency plan can only attest")
 	}
 	switch p.Action {
 	case "close":
@@ -451,8 +541,14 @@ func validatePlan(p Plan) error {
 	return nil
 }
 
+// planOrder runs requests in ID order, then dependencies (dep-N.json).
 func planOrder(file string) int {
-	n, _ := strconv.Atoi(strings.TrimSuffix(filepath.Base(file), ".json"))
+	name := strings.TrimSuffix(filepath.Base(file), ".json")
+	if d, ok := strings.CutPrefix(name, "dep-"); ok {
+		n, _ := strconv.Atoi(d)
+		return 1<<40 + n
+	}
+	n, _ := strconv.Atoi(name)
 	return n
 }
 

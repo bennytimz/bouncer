@@ -10,10 +10,10 @@ inputs:
     description: Package directories to gate, separated by spaces or newlines.
     required: true
   policy:
-    description: custom (no PROVEN findings, score >= min-score), strict or standard (as the registry defines them).
-    default: custom
+    description: standard (score >= 75, no PROVEN Critical or High), strict (score >= 90, no PROVEN findings, verified dependencies) or custom (no PROVEN findings, score >= min-score).
+    default: standard
   min-score:
-    description: Minimum score. Empty means 75 for custom, the policy's own for strict and standard.
+    description: Minimum score. Empty means the policy's own (75 for custom).
     default: ""
   prove:
     description: Run generated exploits (true) or only scan (false).

@@ -101,7 +101,7 @@ jobs:
         uses: ./.github/actions/bouncer
         with:
           paths: |
-            realms/r/bouncer/v1
+            realms/r/bouncer/v2
             realms/p/bouncer/badge/v0
             realms/r/bouncer/grounds
             demo/vault/v2

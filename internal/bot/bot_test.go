@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"testing"
@@ -357,5 +358,126 @@ func TestValidatePlanDeps(t *testing.T) {
 		if validatePlan(bad) == nil {
 			t.Errorf("accepted deps %q", d)
 		}
+	}
+}
+
+// multiNode is a fake node serving several packages (pkgpath -> dir), with
+// per-package LatestHashes replies, no open requests and registry API 2.
+func multiNode(t *testing.T, pkgs map[string]string, latest map[string]string) *httptest.Server {
+	files := map[string][]byte{}
+	for pkgpath, dir := range pkgs {
+		entries, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		for _, e := range entries {
+			if e.IsDir() || !strings.HasSuffix(e.Name(), ".gno") {
+				continue
+			}
+			b, _ := os.ReadFile(filepath.Join(dir, e.Name()))
+			files[pkgpath+"/"+e.Name()] = b
+			names = append(names, e.Name())
+		}
+		files[pkgpath] = []byte(strings.Join(names, "\n"))
+	}
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		data, _ := hex.DecodeString(strings.TrimPrefix(q.Get("data"), "0x"))
+		var out []byte
+		switch q.Get("path") {
+		case `"vm/qeval"`:
+			expr := strings.TrimPrefix(string(data), registry+".")
+			switch {
+			case expr == "OpenRequestsText(5)":
+				out = []byte(`("" string)`)
+			case expr == "APIVersion()":
+				out = []byte("(2 int)")
+			case strings.HasPrefix(expr, "LatestHashes("):
+				p, _ := strconv.Unquote(strings.TrimSuffix(strings.TrimPrefix(expr, "LatestHashes("), ")"))
+				out = []byte("(" + strconv.Quote(latest[p]) + " string)")
+			}
+		case `"vm/qfile"`:
+			out = files[string(data)]
+		}
+		if out == nil {
+			fmt.Fprint(w, `{"result":{"response":{"ResponseBase":{"Error":{},"Data":null,"Log":"not found"}}}}`)
+			return
+		}
+		fmt.Fprintf(w, `{"result":{"response":{"ResponseBase":{"Error":null,"Data":%q,"Log":""}}}}`, base64.StdEncoding.EncodeToString(out))
+	}))
+}
+
+func TestDepsOfAttestsDependencies(t *testing.T) {
+	// A stand-in avl that imports ufmt (not on the fake chain) and seqid,
+	// whose latest attestation matches this scan exactly.
+	avl, seqid := t.TempDir(), t.TempDir()
+	os.WriteFile(filepath.Join(avl, "tree.gno"), []byte("package avl\n\nimport (\n\t\"gno.land/p/nt/seqid/v0\"\n\t\"gno.land/p/nt/ufmt/v0\"\n)\n\nfunc S() string { return ufmt.Sprintf(\"%d\", seqid.ID(1)) }\n"), 0o644)
+	os.WriteFile(filepath.Join(seqid, "seqid.gno"), []byte("package seqid\n\ntype ID uint64\n"), 0o644)
+	// The hash the bot will compute for seqid: its files plus the
+	// gnomod.toml FetchPackage writes.
+	sd := t.TempDir()
+	os.WriteFile(filepath.Join(sd, "gnomod.toml"), []byte("module = \"gno.land/p/nt/seqid/v0\"\ngno = \"0.9\"\n"), 0o644)
+	os.WriteFile(filepath.Join(sd, "seqid.gno"), []byte("package seqid\n\ntype ID uint64\n"), 0o644)
+	sp, err := parse.LoadDir(sd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root := "gno.land/r/demo/vault/v2"
+	srv := multiNode(t, map[string]string{
+		root:                     "../../demo/vault/v2",
+		"gno.land/p/nt/avl/v0":   avl,
+		"gno.land/p/nt/seqid/v0": seqid,
+	}, map[string]string{
+		"gno.land/p/nt/seqid/v0": report.SourceHash(sp) + " " + rules.RulesetHash() + " " + prove.ToolVersion(),
+	})
+	defer srv.Close()
+	work := t.TempDir()
+	var log strings.Builder
+	plans, err := Prepare(context.Background(), PrepareConfig{
+		Client: chain.NewClient(srv.URL), Registry: registry, WorkDir: work,
+		ReportURLBase: "https://example.org/r", Toolchain: "t", Limit: 5,
+		DepsOf: []string{root}, Log: &log,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// avl is attested; seqid is unchanged and ufmt cannot be fetched, so
+	// both are skipped; the root is never attested from DepsOf.
+	if len(plans) != 1 || plans[0].PkgPath != "gno.land/p/nt/avl/v0" || !plans[0].Dependency || plans[0].RequestID != "0" {
+		t.Fatalf("plans %+v\nlog:\n%s", plans, log.String())
+	}
+	if got := plans[0].Attest.Deps; got != "d,gno.land/p/nt/seqid/v0;d,gno.land/p/nt/ufmt/v0" {
+		t.Errorf("avl deps %q", got)
+	}
+	for _, want := range []string{"dependency gno.land/p/nt/seqid/v0: skipped: Unchanged", "dependency gno.land/p/nt/ufmt/v0: skipped: Could not fetch"} {
+		if !strings.Contains(log.String(), want) {
+			t.Errorf("log lacks %q:\n%s", want, log.String())
+		}
+	}
+	bin, calls := fakeGnokey(t)
+	signer := chain.Signer{Gnokey: bin, Key: "bot", Password: "secret", ChainID: "dev", Remote: "x", GasFee: "1ugnot", GasWanted: "1"}
+	if err := Submit(context.Background(), SubmitConfig{Signer: signer, Registry: registry, WorkDir: work}); err != nil {
+		t.Fatal(err)
+	}
+	fns, _ := os.ReadFile(calls)
+	if strings.TrimSpace(string(fns)) != "Attest" {
+		t.Errorf("calls %q, want only Attest", fns)
+	}
+	args, _ := os.ReadFile(calls + ".args")
+	if !strings.Contains(string(args), "-func Attest ") || !strings.Contains(string(args), "-insecure-password-stdin -args gno.land/p/nt/avl/v0 ") {
+		t.Errorf("attest args %s", args)
+	}
+}
+
+func TestPlanOrderAndDependencyPlans(t *testing.T) {
+	files := []string{"p/dep-2.json", "p/10.json", "p/dep-1.json", "p/9.json"}
+	sort.SliceStable(files, func(i, j int) bool { return planOrder(files[i]) < planOrder(files[j]) })
+	if strings.Join(files, " ") != "p/9.json p/10.json p/dep-1.json p/dep-2.json" {
+		t.Errorf("order %v", files)
+	}
+	bad := Plan{RequestID: "0", PkgPath: "gno.land/p/nt/avl/v0", Action: "close", Dependency: true}
+	if validatePlan(bad) == nil {
+		t.Error("a dependency plan that closes a request was accepted")
 	}
 }

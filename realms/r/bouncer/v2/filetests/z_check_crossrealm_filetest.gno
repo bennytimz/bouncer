@@ -6,13 +6,13 @@ package lending
 // the VM refuses to allocate a Bouncer type in this realm) and calls the
 // plain reads. An unattested package never passes, whatever the policy.
 
-import bouncer "gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v1"
+import bouncer "gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2"
 
 func main(cur realm) {
 	vault := "gno.land/r/demo/vault"
 	println("strict:", bouncer.Check(vault, bouncer.Strict()))
 	println("standard:", bouncer.Check(vault, bouncer.Standard()))
-	println("custom:", bouncer.Check(vault, bouncer.Custom(0).WithProvenCritical().WithProvenOther().WithOpenDisputes()))
+	println("custom:", bouncer.Check(vault, bouncer.Custom(0).WithProvenMedium().WithOpenDisputes()))
 	s, ok := bouncer.Score(vault)
 	println("score:", s, ok)
 	a, ok := bouncer.Latest(vault)

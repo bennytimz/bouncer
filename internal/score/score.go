@@ -1,8 +1,11 @@
-// Package score is the public scoring formula (CLAUDE.md §8) for use
-// off-chain, by bouncer gate. The registry realm computes the same formula
-// itself (realms/r/bouncer/v1/score.gno) and that copy is authoritative;
-// TestMatchesRealm runs both on the same cases so they cannot drift.
+// Package score is the public scoring formula (CLAUDE.md §8) and the
+// integration policies, for use off-chain by bouncer gate. The registry
+// realm has the same formula and policies (realms/r/bouncer/v2/score.gno,
+// reads.gno), and that copy is authoritative; TestMatchesRealm runs both on
+// the same cases so they cannot drift.
 package score
+
+import "strconv"
 
 // Labels and severities, as the prover and the realm write them.
 const (
@@ -84,3 +87,55 @@ func Verdict(fs []Finding) string {
 	}
 	return v
 }
+
+// Policy mirrors the registry's Policy (disputes aside: they only exist
+// on chain). No policy accepts a red verdict.
+type Policy struct {
+	Name                string
+	MinScore            int
+	AllowProvenMedium   bool
+	RequireVerifiedDeps bool
+}
+
+// Strict, Standard and Custom are the registry's policies.
+func Strict() Policy { return Policy{Name: "strict", MinScore: 90, RequireVerifiedDeps: true} }
+
+func Standard() Policy { return Policy{Name: "standard", MinScore: 75, AllowProvenMedium: true} }
+
+func Custom(minScore int) Policy { return Policy{Name: "custom", MinScore: minScore} }
+
+// WithProvenMedium allows PROVEN medium findings.
+func (p Policy) WithProvenMedium() Policy { p.AllowProvenMedium = true; return p }
+
+// WithVerifiedDeps requires every dependency to be verified.
+func (p Policy) WithVerifiedDeps() Policy { p.RequireVerifiedDeps = true; return p }
+
+// Allows is the registry's allows(): the policy decision on findings and
+// dependency counts.
+func Allows(p Policy, fs []Finding, d Deps) bool { return len(Refusals(p, fs, d)) == 0 }
+
+// Refusals lists why p refuses, in the order the registry checks; empty
+// means it allows.
+func Refusals(p Policy, fs []Finding, d Deps) []string {
+	var out []string
+	if Verdict(fs) == NotRecommended {
+		out = append(out, "the verdict is red (a PROVEN Critical or High finding); no policy accepts that")
+	}
+	if s := Score(fs, d); s < p.MinScore {
+		out = append(out, "score "+itoa(s)+" is below the policy minimum "+itoa(p.MinScore))
+	}
+	if !p.AllowProvenMedium {
+		for _, f := range fs {
+			if f.Label == Proven && f.Severity != Critical && f.Severity != High {
+				out = append(out, "a PROVEN "+f.Severity+" finding (the policy allows none)")
+				break
+			}
+		}
+	}
+	if p.RequireVerifiedDeps && (d.DirectAtRisk > 0 || d.IndirectAtRisk > 0 || d.Unverified > 0) {
+		out = append(out, "a dependency is at risk or unverified")
+	}
+	return out
+}
+
+func itoa(n int) string { return strconv.Itoa(n) }

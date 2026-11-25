@@ -34,9 +34,23 @@ func cases() []struct {
 			add([]Finding{{s, l}, {High, "STATIC WARNING"}}, Deps{1, 1, 1})
 		}
 	}
-	add(nil, Deps{0, 0, 7})                                                                   // cap at 10
+	add(nil, Deps{0, 0, 7}) // cap at 10
+	add([]Finding{{"medium", Proven}}, Deps{0, 0, 1})
+	add([]Finding{{Critical, "STATIC WARNING"}, {High, "NOT REPRODUCED"}}, Deps{})            // 75, orange
 	add([]Finding{{Critical, Proven}, {Critical, Proven}, {Critical, Proven}}, Deps{2, 0, 0}) // floor
 	return out
+}
+
+func TestNoPolicyAcceptsRed(t *testing.T) {
+	loosest := Custom(0).WithProvenMedium()
+	for _, f := range []Finding{{High, Proven}, {Critical, Proven}} {
+		if Allows(loosest, []Finding{f}, Deps{}) {
+			t.Errorf("%v allowed", f)
+		}
+	}
+	if !Allows(Standard(), []Finding{{"medium", Proven}}, Deps{}) {
+		t.Error("Standard should allow a PROVEN medium finding")
+	}
 }
 
 func TestKnownValues(t *testing.T) {
@@ -47,6 +61,19 @@ func TestKnownValues(t *testing.T) {
 	if s := Score(nil, Deps{0, 0, 3}); s != 94 || Grade(s) != "A" || Verdict(nil) != Clear {
 		t.Errorf("three unverified: %d", s)
 	}
+}
+
+// realmPolicies pairs each Go policy with the realm expression for it.
+var realmPolicies = []struct {
+	gno    string
+	policy Policy
+}{
+	{"Strict()", Strict()},
+	{"Standard()", Standard()},
+	{"Custom(0)", Custom(0)},
+	{"Custom(80)", Custom(80)},
+	{"Custom(0).WithProvenMedium()", Custom(0).WithProvenMedium()},
+	{"Custom(50).WithVerifiedDeps()", Custom(50).WithVerifiedDeps()},
 }
 
 // TestMatchesRealm runs the realm's own ScoreFor on every case, inside a
@@ -64,7 +91,7 @@ func TestMatchesRealm(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(ws, "v1")
-	copyPkg(t, "../../realms/r/bouncer/v1", dir)
+	copyPkg(t, "../../realms/r/bouncer/v2", dir)
 	copyPkg(t, "../../realms/p/bouncer/badge/v0", filepath.Join(ws, "badge"))
 	var gnoT, want strings.Builder
 	gnoT.WriteString("package bouncer\n\nimport \"testing\"\n\nfunc TestParity(t *testing.T) {\n")
@@ -74,9 +101,17 @@ func TestMatchesRealm(t *testing.T) {
 			fmt.Fprintf(&gnoT, "{Severity: %q, Label: %q}, ", f.Severity, f.Label)
 		}
 		fmt.Fprintf(&gnoT, "}\n\t\ts, g, v := ScoreFor(fs, Deps{DirectAtRisk: %d, IndirectAtRisk: %d, Unverified: %d})\n", c.d.DirectAtRisk, c.d.IndirectAtRisk, c.d.Unverified)
-		gnoT.WriteString("\t\tprintln(\"PARITY\", s, g, v)\n\t}\n")
+		gnoT.WriteString("\t\tprintln(\"PARITY\", s, g, v)\n")
+		for _, p := range realmPolicies {
+			fmt.Fprintf(&gnoT, "\t\tprintln(\"PARITY %s\", allows(%s, s, fs, Deps{DirectAtRisk: %d, IndirectAtRisk: %d, Unverified: %d}))\n",
+				p.gno, p.gno, c.d.DirectAtRisk, c.d.IndirectAtRisk, c.d.Unverified)
+		}
+		gnoT.WriteString("\t}\n")
 		s := Score(c.fs, c.d)
 		fmt.Fprintf(&want, "PARITY %d %s %s\n", s, Grade(s), Verdict(c.fs))
+		for _, p := range realmPolicies {
+			fmt.Fprintf(&want, "PARITY %s %v\n", p.gno, Allows(p.policy, c.fs, c.d))
+		}
 	}
 	gnoT.WriteString("}\n")
 	if err := os.WriteFile(filepath.Join(dir, "parity_test.gno"), []byte(gnoT.String()), 0o644); err != nil {

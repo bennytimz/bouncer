@@ -11,23 +11,24 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 
 ---
 
-## Status (keep this current; last updated 2026-11-25 01:02 UTC)
+## Status (keep this current; last updated 2026-11-25 01:21 UTC)
 
 ### Done (all on `main`)
 - **Scanner** (`bouncer scan`): loader, B01 and B05, corpus check against `expected.json`, self-scan test.
 - **Prover** (`bouncer prove`): B01 and B05 generators from findings, one temp dir per attempt, §7 labels, evidence in the JSON report. **Honest-user setup phase** seeds state through the target's own crossing functions before the attack (§7). All 8 corpus and demo findings PROVEN, 6 with a setup.
 - **Corpus:** b01 and b05, each with `vulnerable/`, `safe/`, `unseen/`.
-- **Registry realm** (`realms/r/bouncer/v1`): requests, attestations (realm computes score, grade, verdict), disputes, replies, attesters, `Check()` (Strict/Standard/Custom), Noticeboard, **Passport** (meaning, danger, snippet, fix + example, why it works, PROVEN exploit + before/after, versions table), **`Badge()`**, bot reads (`OpenRequestsText`, `LatestHashes`), `AddDetail`.
+- **Registry realm** (`realms/r/bouncer/v2` in the repo, deploy pending; `bouncer/v1` is the older live one): requests, attestations (realm computes score, grade, verdict), disputes, replies, attesters, `Check()` (Strict/Standard/Custom), Noticeboard, **Passport** (meaning, danger, snippet, fix + example, why it works, PROVEN exploit + before/after, versions table), **`Badge()`**, bot reads (`OpenRequestsText`, `LatestHashes`), `AddDetail`.
 - **Badge package** (`realms/p/bouncer/badge/v0`): pure SVG builder.
 - **Scanner bot** (`bouncer bot prepare|submit|once`, `.github/workflows/bot.yml`, every 30 min + manual): tested end to end on gnodev. Reports go to the `reports` branch (not IPFS).
 - **Demo vault** (`demo/vault/v1` with the `Ledger()` leak, `v2` fixed).
 - **CI** (`ci.yml`) pinned to the onyx release (v1.8.0-rc.1, `fc79041f4`).
 - **Flaky prover case (load only):** reproduced 1 in 16 with 16 concurrent proves: `gno test` reported a cached dependency (`gno.land/p/nt/avl/v0`) as `[setup failed]`. The prover now classes that (and `[test system panic]`) as an infrastructure error, retries the attempt once, and records it in `proof.infra_retries`. Attempts run one at a time by default; `bouncer prove -parallel N` (max 4). **Never run more than 4 `gno test` processes at once** (24 got the WSL session OOM-killed).
-- **Training Grounds** (`realms/r/bouncer/grounds`, `/b01`, `/b05`): B01 leaky ledger and B05 trusting tip jar, each with a private shadow record (what was really paid / really arrived) so `Claim()` from the breaking address only works after a real exploit; the `grounds` page shows status and the hunters board. The registry links to it (`:hunters`, Noticeboard) but never imports it (a deliberately vulnerable dependency must not count against Bouncer). Verified with real `maketx run` / `call` transactions on a local onyx gnodev (`docs/verification.md`); both PROVEN by `bouncer prove`; CI checks each keeps exactly its one bug. **Not deployed yet**: in `scripts/deploy-testnet.sh`.
+- **Training Grounds** (`realms/r/bouncer/grounds`, `/b01`, `/b05`): B01 leaky ledger and B05 trusting tip jar, each with a private shadow record (what was really paid / really arrived) so `Claim()` from the breaking address only works after a real exploit; the `grounds` page shows status and the hunters board. The registry links to it (`:hunters`, Noticeboard) but never imports it (a deliberately vulnerable dependency must not count against Bouncer). Verified with real `maketx run` / `call` transactions on a local onyx gnodev (`docs/verification.md`); both PROVEN by `bouncer prove`; CI checks each keeps exactly its one bug. Submitted on testnet 2026-11-25 with `scripts/deploy-testnet.sh`; inert (waiting for the approver).
 - **B03 rule + generator** (§3C, §5.3): flags an exported realm function that calls a callback parameter whose signature names no realm-declared type and hands it a reference (map, slice, pointer, `any`, `realm`, ...). The generator writes an extra `/p/` package (`gno.land/p/bouncer/hook`) whose top-level `Hook` matches the signature and writes through what it is handed; a `/p/` function runs as the calling realm, while a closure or another realm's function hits readonly taint (spike filetests in `corpus/b03/vulnerable`). Corpus `vulnerable`, `safe`, `unseen` all PROVEN. Methods are not attacked yet.
 - **CI gate** (`bouncer gate`, `internal/gate`, `.github/actions/bouncer`): scan + prove + the §8 formula (`internal/score`, checked against the realm's own `ScoreFor` by `TestMatchesRealm`) + a policy; exit 0 pass / 1 fail / 2 error; Markdown job summary with the evidence diff and exploit; `-deps` asks the registry's `DepStatus` (API 2). The `gate` job in `ci.yml` runs the action on our own packages (must pass) and on vault/v1 (must fail).
 - **Agent skill** (`skills/bouncer/SKILL.md`): label rules, `bouncer scan|prove|gate`, fix loop, integration checks through gnomcp (`gno_eval` `Check(...)`/`Score(...)`, `gno_render` `:realm/<pkgpath>`, `gno_read full=true` + local gate); the `Check`/`Score` expressions were verified on testnet via `vm/qeval`. gnomcp has no built-in onyx profile (`gno_connect` with the gnoweb URL).
-- **Dependency trust** (registry API 2, next deploy): the bot walks the on-chain import tree and sends `d,`/`i,` entries; the realm computes Verified / At risk / Unverified live from its own attestations, so scores, badges and `Check()` follow later attestations; the Passport lists the tree as a table (spec asks for an inline SVG: not yet). The bot detects `APIVersion()`; on `bouncer/v1` it still sends 0/0/0.
+- **Core packages attested from real scans:** `bouncer bot prepare -deps-of <roots>` (bot workflow input `dependencies`) walks the roots' on-chain import trees and attests every dependency like a request (roots excluded, unchanged ones skipped). Dry run on testnet: badge/v0, avl, cford32, markdown/sanitize, seqid, all clean. Most rules target realms, so for a `/p/` package "Verified" mostly means no B01 finding.
+- **Dependency trust** (registry API 2, in `bouncer/v2`): the bot walks the on-chain import tree and sends `d,`/`i,` entries; the realm computes Verified / At risk / Unverified live from its own attestations, so scores, badges and `Check()` follow later attestations; the Passport lists the tree as a table (spec asks for an inline SVG: not yet). The bot detects `APIVersion()`; on `bouncer/v1` it still sends 0/0/0.
 
 ### Testnet (onyx-1) package states at 22:56 UTC (2026-11-24)
 All passed the approver and are live (checked with `vm/qrender` / `vm/qeval`). Status page: https://gpas.onyx.testnets.gno.land/?path=<pkgpath>.
@@ -40,7 +41,8 @@ All passed the approver and are live (checked with `vm/qrender` / `vm/qeval`). S
 | `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1` | **live** (passed 16:59Z) |
 | `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v2` | **live** (passed 16:59Z) |
 
-Final registry deploy: **Dec 12**, at the next free `/vN`.
+Training Grounds (`bouncer/grounds`, `/b01`, `/b05`): submitted by Benny 2026-11-25, **inert** (waiting for the approver) at 01:40 UTC.
+Next registry deploy: **`bouncer/v2`** (policies + dependency trust). Final registry deploy: **Dec 12**, at the next free `/vN`.
 
 ### Bot
 - Address: `g1ed4syrr7g54yks8lv36ayluwt56c4ds6rv59m6` (key `bouncer-bot`, Benny's keybase), 100 GNOT on testnet.
@@ -64,18 +66,19 @@ Final registry deploy: **Dec 12**, at the next free `/vN`.
 - Prover setup candidates are chosen by structure, never by name; setup never replaces the no-setup attempt.
 - Proofs stay on stock `gno test`, which runs every package `init` with an empty caller (`gnovm/pkg/test/imports.go:213`), so a deployer recorded in `init` shows as an empty address. The Passport shows evidence as a diff (changed lines + their table header, `...` for left-out lines); the report keeps the raw output plus `test_environment` explaining this. No gnovm patch; gnodev setup proofs only after Dec 12, if there is time.
 - B03 flags a callback only if it is handed a non-scalar (something to write through or act with); `func()` or `func(string) bool` callbacks are not flagged, though the guide is stricter. Interface parameters are not flagged (storage-dependent).
-- The gate defaults to `custom` at 75 (no PROVEN finding of any severity). The registry's `Standard()` allows PROVEN High, so it **passes vault/v1** (75, PROVEN High): the demo lending realm must use `Strict()` or `Custom(n)`, never `Standard()`.
+- **No policy accepts a red verdict** (from `bouncer/v2`): any PROVEN Critical or High fails every policy, with no option to allow it. `Standard()` = score ≥ 75 and no PROVEN Critical or High; `Strict()` = score ≥ 90, no PROVEN findings, every dependency verified, no open disputes; `Custom(n)` + `WithProvenMedium/WithVerifiedDeps/WithOpenDisputes`. One `allows()` in the realm; the Go copy (`internal/score`) is checked against it by `TestMatchesRealm` for every policy. The gate and the lending realm use `Standard()`.
 - Concurrent gno processes contend for the module-cache lock ("modcache already locked" → `[setup failed]` on a cached dep); treat it as infra and retry after a pause (`docs/verification.md`).
 - Attestations record scanner version `0.1.0+prove.<fingerprint>`. The bot closes a request as Unchanged only when source hash, rule-set hash and that version all match (`LatestHashes` gives all three from the next registry deploy; `bouncer/v1` gives two, so it always re-attests).
 
 ### Known gaps
-- Dependency trust needs the next registry deploy (API 2); `bouncer/v1` still gets 0/0/0.
+- Dependency trust and the new policies need `bouncer/v2` deployed (runbook: `docs/registry-v2.md`); `bouncer/v1` still gets 0/0/0 and has the old Standard (accepts vault/v1).
 - Week-1 checks still open: scheduled Action speed, name availability.
 - The repo is private, so report links and Actions minutes are limited until it goes public.
 
 ### Next features (in order)
-1. Lending demo realm calling `Check(vault, Custom(75))` (rejects vault/v1, accepts v2); plan in `docs/demo-lending.md`.
-2. README with the CI-generated corpus results table (not written yet).
+1. Deploy `bouncer/v2` and run the runbook (`docs/registry-v2.md`).
+2. Lending demo realm calling `Check(vault, Standard())` (rejects vault/v1, accepts v2); plan in `docs/demo-lending.md`.
+3. README with the CI-generated corpus results table (not written yet).
 
 ---
 
@@ -181,7 +184,7 @@ bouncer/
 │       ├── unseen/         # extra vulnerable realm written after the generator
 │       └── expected.json   # expected scanner output for every fixture dir
 ├── realms/                 # on-chain code (deploy these)
-│   ├── r/bouncer/v1/       # registry + Passport + Tavern UI + Check() + Badge()
+│   ├── r/bouncer/v2/       # registry + Passport + Tavern UI + Check() + Badge()
 │   ├── p/bouncer/badge/v0/ # pure SVG badge builder
 │   └── r/bouncer/grounds/  # b01/, b05/ Training Grounds targets
 ├── demo/vault/             # demo story: v1 (vulnerable) and v2 (fixed)
@@ -298,7 +301,7 @@ func Render(path string) string
 
 - **Admin** = the deployer, captured in `init(cur realm)` via `cur.Previous().Address()` (verified on gnodev; under `gno test` that address is empty, so tests set `admin` directly).
 - **Other realms cannot build our types with literals** (`bouncer.Policy{...}` in another realm panics: "cannot allocate ... in realm"). Every exported type another realm passes in needs a constructor in our realm, such as `Custom(min).WithProvenOther()`.
-- **Module paths:** deployables live in Benny's namespace: `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v1` (registry; `v0` is an older test deploy, parked on onyx; the final registry deploy is Dec 12, at the next free `/vN`) and `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1`, `/v2` (demo). Corpus fixtures keep local `gno.land/r/bouncer/corpus/...` paths; they are never deployed as-is.
+- **Module paths:** deployables live in Benny's namespace: `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2` (registry, from `realms/r/bouncer/v2`; `v1` is the earlier live registry, frozen; `v0` an older test deploy; the final registry deploy is Dec 12, at the next free `/vN`) and `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1`, `/v2` (demo). Corpus fixtures keep local `gno.land/r/bouncer/corpus/...` paths; they are never deployed as-is.
 - **Author check:** for `gno.land/r/<address>/...` paths, the author is that address, because only it can deploy there. Only claim author verification for address namespaces.
 - **Storage:** `avl.Tree` keyed by package path; `seqid` for request IDs; a second tree per author. Use `avl` over `map` for anything that grows.
 - **Events:** `chain.Emit` on every state change (`ScanRequested`, `Attested`, `Disputed`, `Replied`). The bot reads these via the indexer.
@@ -360,7 +363,7 @@ Daily commands (in WSL, from a package directory):
 ```
 gno fmt -w . && gno lint . && gno test ./...
 go test ./...
-bouncer scan ./realms/r/bouncer/v1   # self-scan, must be grade A
+bouncer scan ./realms/r/bouncer/v2   # self-scan, must be grade A
 ```
 
 ---

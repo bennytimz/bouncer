@@ -22,6 +22,18 @@ export const config = {
     fixed: `gno.land/r/${NS}/vault/v2`,
   },
 
+  // Mainnet census totals (docs/census.md). The registry stores the census
+  // from bouncer/v3 on (LatestCensus); until then the app shows these.
+  census: {
+    network: 'gnoland-1',
+    realms: 55,
+    files: 343,
+    findings: 0,
+    firstRunWarnings: 8,
+    windowDays: 30,
+    date: '2026-11-25',
+  },
+
   // Full JSON reports. The repo is private until Dec 16, so fetching them
   // fails until then; the app says "report not public yet".
   reportsPublic: false,

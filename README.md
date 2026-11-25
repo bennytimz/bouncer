@@ -21,6 +21,7 @@ the Gno.land team.
 
 | What | Where |
 | --- | --- |
+| **Web app**: Passports, Explorer, the vault story | **https://bouncer-scan.vercel.app** |
 | Registry: Noticeboard, Passports, `Check()`, `Badge()` | [`r/…/bouncer/v2`](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2) |
 | Demo vault with a proven bug (v1) | [Passport](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2:realm/gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1) · [realm](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1) |
 | The fixed vault (v2) | [Passport](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2:realm/gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v2) · [realm](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v2) |

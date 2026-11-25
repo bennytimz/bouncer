@@ -96,6 +96,7 @@ Actions for the bot. Free tools only.
 | | |
 | --- | --- |
 | Demo video | _to add_ |
+| Web app | https://bouncer-scan.vercel.app |
 | Repository | https://github.com/bennytimz/bouncer |
 | Noticeboard | https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2 |
 | Proven bug (vault v1) | https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2:realm/gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1 |

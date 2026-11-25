@@ -83,7 +83,7 @@ Registry deploy: **`bouncer/v2`** (policies + dependency trust, code at `2dabb23
 - The repo is private, so report links and Actions minutes are limited until it goes public.
 
 ### Next steps
-**Benny (`bouncer/v2` is live, bot is an attester):** the 3 scan requests on the v2 Noticeboard: vault/v2, vault/v1, `bouncer/v2` itself (Claude runs the bot after each; runbook `docs/registry-v2.md`).
+**Benny (`bouncer/v2` is live, bot is an attester):** vault/v2 (attestation 6: 100 / A / green) and vault/v1 (attestation 7: 75 / B / red, B01 PROVEN; `Check(v1, Standard())` false, v2 true; Versions shows "B01 resolved") done 2026-11-25. Left: the `bouncer/v2` self-scan request on the v2 Noticeboard (Claude runs the bot after each; runbook `docs/registry-v2.md`).
 
 **Claude's queue (from 2026-11-25):**
 1. ✅ v2 rule-ID check: the live v2 (code at `2dabb23`) accepts B04/B08/B10 findings; no bot filter needed (`docs/registry-v2.md`).

@@ -162,3 +162,18 @@ func errorMessage(log string) string {
 	}
 	return "unknown error"
 }
+
+var intResult = regexp.MustCompile(`^\((-?[0-9]+) int\)$`)
+
+// EvalInt evaluates expr in pkgpath (vm/qeval); expr must return one int.
+func (c *Client) EvalInt(ctx context.Context, pkgpath, expr string) (int, error) {
+	out, err := c.Query(ctx, "vm/qeval", []byte(pkgpath+"."+expr))
+	if err != nil {
+		return 0, err
+	}
+	m := intResult.FindStringSubmatch(strings.TrimSpace(string(out)))
+	if m == nil {
+		return 0, fmt.Errorf("not a single int result: %.80q", out)
+	}
+	return strconv.Atoi(m[1])
+}

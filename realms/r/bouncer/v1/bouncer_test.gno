@@ -40,9 +40,9 @@ func reset() {
 func hash(c string) string { return strings.Repeat(c, 64) }
 
 // attest posts an attestation as the bot (which must be an attester).
-func attest(cur realm, pkgpath, report, findings string, unverified int) {
+func attest(cur realm, pkgpath, report, findings, deps string) {
 	testing.SetRealm(testing.NewUserRealm(botAddr))
-	Attest(cross(cur), pkgpath, hash("a"), "0.1.0", hash("b"), "master.1+f0f9c70", report, "ipfs://bafyexample", findings, 0, 0, unverified)
+	Attest(cross(cur), pkgpath, hash("a"), "0.1.0", hash("b"), "master.1+f0f9c70", report, "ipfs://bafyexample", findings, deps)
 }
 
 func addBot(cur realm) {
@@ -125,13 +125,13 @@ func TestAttest(cur realm, t *testing.T) {
 
 	testing.SetRealm(testing.NewUserRealm(bob))
 	uassert.AbortsWithMessage(t, cur, "attester only", func() {
-		Attest(cross(cur), "gno.land/r/demo/vault", hash("a"), "0.1.0", hash("b"), "x", hash("c"), "ipfs://cid", "", 0, 0, 0)
+		Attest(cross(cur), "gno.land/r/demo/vault", hash("a"), "0.1.0", hash("b"), "x", hash("c"), "ipfs://cid", "", "")
 	})
 	testing.SetRealm(testing.NewUserRealm(bob))
 	uassert.AbortsWithMessage(t, cur, "admin only", func() { AddAttester(cross(cur), bob) })
 	addBot(cur)
 
-	attest(cur, "gno.land/r/demo/vault", hash("c"), "B01,high,PROVEN,vault.gno,64;B05,critical,PROVEN,vault.gno,35", 0)
+	attest(cur, "gno.land/r/demo/vault", hash("c"), "B01,high,PROVEN,vault.gno,64;B05,critical,PROVEN,vault.gno,35", "")
 	a, ok := Latest("gno.land/r/demo/vault")
 	urequire.True(t, ok)
 	uassert.Equal(t, 35, a.Score) // 100 - 25 - 40
@@ -148,7 +148,7 @@ func TestAttest(cur realm, t *testing.T) {
 	uassert.Equal(t, 2, totalProven)
 
 	// A re-scan replaces the totals for that package.
-	attest(cur, "gno.land/r/demo/vault", hash("d"), "", 0)
+	attest(cur, "gno.land/r/demo/vault", hash("d"), "", "")
 	uassert.Equal(t, 0, totalFindings)
 	uassert.Equal(t, 2, len(History("gno.land/r/demo/vault")))
 	s, _ := Score("gno.land/r/demo/vault")
@@ -176,7 +176,7 @@ func TestAttestRejectsBadInput(cur realm, t *testing.T) {
 	for _, b := range bad {
 		testing.SetRealm(testing.NewUserRealm(botAddr))
 		uassert.AbortsWithMessage(t, cur, b.msg, func() {
-			Attest(cross(cur), b.pkg, b.src, b.scanv, hash("b"), "gno", b.report, b.uri, b.findings, 0, 0, 0)
+			Attest(cross(cur), b.pkg, b.src, b.scanv, hash("b"), "gno", b.report, b.uri, b.findings, "")
 		})
 	}
 	uassert.Equal(t, 0, records.Size())
@@ -185,7 +185,7 @@ func TestAttestRejectsBadInput(cur realm, t *testing.T) {
 func TestReadsReturnCopies(cur realm, t *testing.T) {
 	reset()
 	addBot(cur)
-	attest(cur, "gno.land/r/demo/vault", hash("c"), "B01,high,PROVEN,vault.gno,64", 0)
+	attest(cur, "gno.land/r/demo/vault", hash("c"), "B01,high,PROVEN,vault.gno,64", "")
 	a, _ := Latest("gno.land/r/demo/vault")
 	a.Findings[0].Rule = "B99"
 	a.Score = 100
@@ -204,7 +204,7 @@ func TestDispute(cur realm, t *testing.T) {
 	testing.SetRealm(testing.NewUserRealm(bob))
 	uassert.AbortsWithMessage(t, cur, "no attestation to dispute", func() { Dispute(cross(cur), pkg, hash("e"), "x") })
 
-	attest(cur, pkg, hash("c"), "", 0)
+	attest(cur, pkg, hash("c"), "", "")
 	uassert.True(t, Check(pkg, Strict()))
 
 	testing.SetRealm(testing.NewUserRealm(bob))
@@ -235,7 +235,7 @@ func TestReply(cur realm, t *testing.T) {
 	addBot(cur)
 	v1 := "gno.land/r/" + alice.String() + "/vault/v1"
 	v2 := "gno.land/r/" + alice.String() + "/vault/v2"
-	attest(cur, v1, hash("c"), "B01,high,PROVEN,vault.gno,64", 0)
+	attest(cur, v1, hash("c"), "B01,high,PROVEN,vault.gno,64", "")
 	uassert.Equal(t, 1, len(ByAuthor(alice)))
 
 	testing.SetRealm(testing.NewUserRealm(bob))
@@ -250,7 +250,7 @@ func TestReply(cur realm, t *testing.T) {
 	urequire.Equal(t, 1, len(rs))
 	uassert.Equal(t, v2, rs[0].Successor)
 
-	attest(cur, "gno.land/r/demo/shared", hash("c"), "", 0)
+	attest(cur, "gno.land/r/demo/shared", hash("c"), "", "")
 	testing.SetRealm(testing.NewUserRealm(alice))
 	uassert.AbortsWithMessage(t, cur, "only address-namespace packages have a verified author", func() {
 		Reply(cross(cur), "gno.land/r/demo/shared", "mine", "")
@@ -260,11 +260,11 @@ func TestReply(cur realm, t *testing.T) {
 func TestCheckPolicies(cur realm, t *testing.T) {
 	reset()
 	addBot(cur)
-	attest(cur, "gno.land/r/demo/clean", hash("c"), "", 0)
-	attest(cur, "gno.land/r/demo/warn", hash("c"), "B01,high,NOT REPRODUCED,a.gno,3", 0)
-	attest(cur, "gno.land/r/demo/high", hash("c"), "B01,high,PROVEN,a.gno,3", 0)
-	attest(cur, "gno.land/r/demo/crit", hash("c"), "B05,critical,PROVEN,a.gno,3", 0)
-	attest(cur, "gno.land/r/demo/deps", hash("c"), "", 1)
+	attest(cur, "gno.land/r/demo/clean", hash("c"), "", "")
+	attest(cur, "gno.land/r/demo/warn", hash("c"), "B01,high,NOT REPRODUCED,a.gno,3", "")
+	attest(cur, "gno.land/r/demo/high", hash("c"), "B01,high,PROVEN,a.gno,3", "")
+	attest(cur, "gno.land/r/demo/crit", hash("c"), "B05,critical,PROVEN,a.gno,3", "")
+	attest(cur, "gno.land/r/demo/deps", hash("c"), "", "d,gno.land/p/demo/unscanned")
 
 	cases := []struct {
 		pkg              string
@@ -305,8 +305,8 @@ func TestRender(cur realm, t *testing.T) {
 	reset()
 	addBot(cur)
 	v1 := "gno.land/r/" + alice.String() + "/vault/v1"
-	attest(cur, v1, hash("c"), "B01,high,PROVEN,vault.gno,64;B05,critical,PROVEN,vault.gno,35", 0)
-	attest(cur, v1, hash("d"), "B05,critical,PROVEN,vault.gno,35", 0)
+	attest(cur, v1, hash("c"), "B01,high,PROVEN,vault.gno,64;B05,critical,PROVEN,vault.gno,35", "")
+	attest(cur, v1, hash("d"), "B05,critical,PROVEN,vault.gno,35", "")
 	testing.SetRealm(testing.NewUserRealm(alice))
 	Reply(cross(cur), v1, "fixed [x](javascript:alert(1)) <script>alert(1)</script> | col", "gno.land/r/"+alice.String()+"/vault/v2")
 

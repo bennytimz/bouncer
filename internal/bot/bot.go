@@ -24,6 +24,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/bennytimz/bouncer/internal/chain"
+	"github.com/bennytimz/bouncer/internal/deps"
 	"github.com/bennytimz/bouncer/internal/parse"
 	"github.com/bennytimz/bouncer/internal/prove"
 	"github.com/bennytimz/bouncer/internal/report"
@@ -61,6 +62,10 @@ type AttestArgs struct {
 	ReportHash     string `json:"report_hash"`
 	ReportURI      string `json:"report_uri"`
 	Findings       string `json:"findings"`
+	// API is the registry's APIVersion: 2 takes Deps; 1 (bouncer/v1, no
+	// APIVersion) takes the three counts, which the bot leaves at 0.
+	API            int    `json:"api"`
+	Deps           string `json:"deps,omitempty"`
 	DirectAtRisk   int    `json:"direct_at_risk"`
 	IndirectAtRisk int    `json:"indirect_at_risk"`
 	Unverified     int    `json:"unverified"`
@@ -102,9 +107,10 @@ type Request struct {
 }
 
 var (
-	pkgPathRe = regexp.MustCompile(`^gno\.land/[rp]/[a-z0-9_]+(/[a-z0-9_]+)+$`)
-	idRe      = regexp.MustCompile(`^[0-9]{1,19}$`)
-	uriRe     = regexp.MustCompile(`^(ipfs://|https://)[A-Za-z0-9./_~-]+$`)
+	pkgPathRe  = regexp.MustCompile(`^gno\.land/[rp]/[a-z0-9_]+(/[a-z0-9_]+)+$`)
+	idRe       = regexp.MustCompile(`^[0-9]{1,19}$`)
+	depEntryRe = regexp.MustCompile(`^[di],gno\.land/[rp]/[a-z0-9_]+(/[a-z0-9_]+)+$`)
+	uriRe      = regexp.MustCompile(`^(ipfs://|https://)[A-Za-z0-9./_~-]+$`)
 )
 
 // ParseRequests decodes the registry's OpenRequestsText output.
@@ -185,6 +191,17 @@ func prepareOne(ctx context.Context, cfg PrepareConfig, rq Request) Plan {
 	if Unchanged(latest, sourceHash, rulesetHash, toolVersion) {
 		return closeWith("Unchanged since its latest attestation: same source, rules and prover.")
 	}
+	api := 1
+	if v, err := cfg.Client.EvalInt(ctx, cfg.Registry, "APIVersion()"); err == nil {
+		api = v
+	}
+	var depList []deps.Dep
+	if api >= 2 {
+		depList, err = walkDeps(ctx, cfg, rq.PkgPath, deps.Imports(pkg))
+		if err != nil {
+			return closeWith("Could not walk the import tree: " + err.Error())
+		}
+	}
 	proved, err := prove.Prove(ctx, pkg, findings, cfg.Prove)
 	if err != nil {
 		return closeWith("The prover could not run: " + err.Error())
@@ -197,6 +214,7 @@ func prepareOne(ctx context.Context, cfg PrepareConfig, rq Request) Plan {
 		Toolchain:      cfg.Toolchain,
 		Files:          pkg.FileNames(),
 		Findings:       proved.Findings,
+		Dependencies:   depList,
 		Disclaimer:     report.Disclaimer,
 	}
 	if len(proved.Findings) > 0 {
@@ -230,7 +248,8 @@ func prepareOne(ctx context.Context, cfg PrepareConfig, rq Request) Plan {
 			ReportHash:     hash,
 			ReportURI:      strings.TrimRight(cfg.ReportURLBase, "/") + "/" + hash + ".json",
 			Findings:       FindingsArg(fs),
-			// Dependency trust is not computed yet (CLAUDE.md §4, should-have).
+			API:            api,
+			Deps:           deps.Arg(depList),
 		},
 		Details:    Details(fs),
 		ReportFile: reportFile,
@@ -244,6 +263,30 @@ func prepareOne(ctx context.Context, cfg PrepareConfig, rq Request) Plan {
 func Unchanged(latest, sourceHash, rulesetHash, toolVersion string) bool {
 	f := strings.Fields(latest)
 	return len(f) == 3 && f[0] == sourceHash && f[1] == rulesetHash && f[2] == toolVersion
+}
+
+// walkDeps reads the import tree from the chain. Dependencies are only
+// parsed for their imports; their code never runs.
+func walkDeps(ctx context.Context, cfg PrepareConfig, root string, direct []string) ([]deps.Dep, error) {
+	n := 0
+	imports := func(ctx context.Context, p string) ([]string, error) {
+		n++
+		dir := filepath.Join(cfg.WorkDir, "deps", strconv.Itoa(n))
+		defer os.RemoveAll(dir)
+		if _, err := cfg.Client.FetchPackage(ctx, p, dir); err != nil {
+			return nil, err
+		}
+		pkg, err := parse.LoadDir(dir)
+		if err != nil {
+			return nil, err
+		}
+		return deps.Imports(pkg), nil
+	}
+	ds, skipped, err := deps.Walk(ctx, root, direct, imports)
+	for _, s := range skipped {
+		logf(cfg.Log, "dependency not read (listed, subtree skipped): %s", s)
+	}
+	return ds, err
 }
 
 // FindingsArg encodes findings as Attest's "RULE,severity,LABEL,file,line,func" list.
@@ -348,9 +391,13 @@ func submitOne(ctx context.Context, cfg SubmitConfig, p Plan) Result {
 		return res
 	}
 	a := p.Attest
-	out, err := cfg.Signer.Call(ctx, cfg.Registry, "Attest", p.PkgPath, a.SourceHash, a.ScannerVersion, a.RulesetHash,
-		a.Toolchain, a.ReportHash, a.ReportURI, a.Findings,
-		strconv.Itoa(a.DirectAtRisk), strconv.Itoa(a.IndirectAtRisk), strconv.Itoa(a.Unverified))
+	args := []string{p.PkgPath, a.SourceHash, a.ScannerVersion, a.RulesetHash, a.Toolchain, a.ReportHash, a.ReportURI, a.Findings}
+	if a.API >= 2 {
+		args = append(args, a.Deps)
+	} else {
+		args = append(args, strconv.Itoa(a.DirectAtRisk), strconv.Itoa(a.IndirectAtRisk), strconv.Itoa(a.Unverified))
+	}
+	out, err := cfg.Signer.Call(ctx, cfg.Registry, "Attest", args...)
 	if err != nil {
 		res.Errors = append(res.Errors, err.Error())
 		logf(cfg.Log, "request %s: attest failed: %v", p.RequestID, err)
@@ -388,8 +435,15 @@ func validatePlan(p Plan) error {
 			return errors.New("note too long")
 		}
 	case "attest":
-		if p.Attest == nil || !uriRe.MatchString(p.Attest.ReportURI) {
+		if p.Attest == nil || !uriRe.MatchString(p.Attest.ReportURI) || p.Attest.API < 1 || p.Attest.API > 2 {
 			return errors.New("bad attest arguments")
+		}
+		if p.Attest.Deps != "" {
+			for _, e := range strings.Split(p.Attest.Deps, ";") {
+				if !depEntryRe.MatchString(e) {
+					return fmt.Errorf("bad dependency entry %q", e)
+				}
+			}
 		}
 	default:
 		return fmt.Errorf("unknown action %q", p.Action)

@@ -73,9 +73,10 @@ const (
 
 // Attest records a scan result for pkgpath. Attesters only. findings is a
 // ";"-separated list of "RULE,severity,LABEL,file,line[,func]" entries (""
-// for none), in the report's order. Score, grade and verdict are computed here from the findings and
-// dependency counts.
-func Attest(cur realm, pkgpath, sourceHash, scannerVersion, rulesetHash, toolchain, reportHash, reportURI, findings string, directAtRisk, indirectAtRisk, unverified int) uint64 {
+// for none), in the report's order. deps is the import tree (see
+// parseDeps). Score, grade and verdict are computed here from the findings
+// and the dependencies' statuses in this registry.
+func Attest(cur realm, pkgpath, sourceHash, scannerVersion, rulesetHash, toolchain, reportHash, reportURI, findings, deps string) uint64 {
 	attester := assertAttester(cur)
 	if !validPkgPath(pkgpath) {
 		panic("invalid package path")
@@ -91,12 +92,8 @@ func Attest(cur realm, pkgpath, sourceHash, scannerVersion, rulesetHash, toolcha
 	if !validReportURI(reportURI) {
 		panic("report URI must be ipfs://<cid> or an https:// URL")
 	}
-	if directAtRisk < 0 || indirectAtRisk < 0 || unverified < 0 || directAtRisk+indirectAtRisk+unverified > 1000 {
-		panic("invalid dependency counts")
-	}
 	fs := parseFindings(findings)
-	deps := Deps{DirectAtRisk: directAtRisk, IndirectAtRisk: indirectAtRisk, Unverified: unverified}
-	score, grade, verdict := ScoreFor(fs, deps)
+	ds := parseDeps(pkgpath, deps)
 
 	rec := getRecord(pkgpath)
 	if rec == nil {
@@ -115,7 +112,7 @@ func Attest(cur realm, pkgpath, sourceHash, scannerVersion, rulesetHash, toolcha
 		totalProven -= countProven(prev.Findings)
 	}
 	id := uint64(attestationID.Next())
-	rec.history = append(rec.history, Attestation{
+	a := Attestation{
 		ID:             id,
 		PkgPath:        pkgpath,
 		SourceHash:     sourceHash,
@@ -125,14 +122,17 @@ func Attest(cur realm, pkgpath, sourceHash, scannerVersion, rulesetHash, toolcha
 		ReportHash:     reportHash,
 		ReportURI:      reportURI,
 		Findings:       fs,
-		Deps:           deps,
-		Score:          score,
-		Grade:          grade,
-		Verdict:        verdict,
+		Deps:           Deps{List: ds},
 		Attester:       attester,
 		Height:         runtime.ChainHeight(),
 		Time:           time.Now().Unix(),
-	})
+	}
+	// Stored values are a snapshot; reads recompute them (see live).
+	snap := live(a)
+	_, _, verdict := ScoreFor(fs, Deps{})
+	a.Score, a.Grade, a.Verdict = snap.Score, snap.Grade, verdict
+	score, grade := snap.Score, snap.Grade
+	rec.history = append(rec.history, a)
 	totalFindings += len(fs)
 	totalProven += countProven(fs)
 	markRecent(pkgpath)

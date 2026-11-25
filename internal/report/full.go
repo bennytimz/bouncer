@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/bennytimz/bouncer/internal/deps"
 	"github.com/bennytimz/bouncer/internal/parse"
 )
 
@@ -20,6 +21,9 @@ type FullReport struct {
 	Toolchain      string          `json:"toolchain"`
 	Files          []string        `json:"files"`
 	Findings       []ProvedFinding `json:"findings"`
+	// Dependencies is the import tree sent to the registry (gno.land
+	// packages only). Their trust is read from the registry, not here.
+	Dependencies []Dep `json:"dependencies,omitempty"`
 	// TestEnvironment explains artifacts of the test harness in the
 	// before and after output (TestEnvNote).
 	TestEnvironment string `json:"test_environment,omitempty"`
@@ -117,3 +121,6 @@ func clipBytes(s string, n int) string {
 	}
 	return s + "\n..."
 }
+
+// Dep is one dependency in a report (see internal/deps).
+type Dep = deps.Dep

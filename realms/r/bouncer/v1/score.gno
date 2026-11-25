@@ -29,11 +29,14 @@ const (
 // Disclaimer is shown on every Passport.
 const Disclaimer = "A high score means Bouncer found no issues with its current rules. It is not a guarantee of safety."
 
-// Deps counts dependency trust for an attestation.
+// Deps is an attestation's dependency trust: the list as attested, and the
+// counts that the score uses. Counts and statuses are computed when the
+// attestation is read (see live).
 type Deps struct {
 	DirectAtRisk   int
 	IndirectAtRisk int
 	Unverified     int
+	List           []Dep
 }
 
 // computeScore applies the formula: start at 100, deduct, floor at 0.

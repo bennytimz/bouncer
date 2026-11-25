@@ -11,6 +11,9 @@ func copyAttestation(a Attestation) Attestation {
 	fs := make([]Finding, len(a.Findings))
 	copy(fs, a.Findings)
 	a.Findings = fs
+	ds := make([]Dep, len(a.Deps.List))
+	copy(ds, a.Deps.List)
+	a.Deps.List = ds
 	return a
 }
 
@@ -20,10 +23,11 @@ func Latest(pkgpath string) (Attestation, bool) {
 	if rec == nil {
 		return Attestation{}, false
 	}
-	return copyAttestation(rec.history[len(rec.history)-1]), true
+	return live(rec.history[len(rec.history)-1]), true
 }
 
-// History returns every attestation for pkgpath, oldest first.
+// History returns every attestation for pkgpath, oldest first, with scores
+// that use the current dependency statuses (like Latest).
 func History(pkgpath string) []Attestation {
 	rec := getRecord(pkgpath)
 	out := []Attestation{}
@@ -31,7 +35,7 @@ func History(pkgpath string) []Attestation {
 		return out
 	}
 	for _, a := range rec.history {
-		out = append(out, copyAttestation(a))
+		out = append(out, live(a))
 	}
 	return out
 }

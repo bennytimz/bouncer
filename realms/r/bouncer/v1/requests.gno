@@ -150,3 +150,8 @@ func LatestHashes(pkgpath string) string {
 	}
 	return a.SourceHash + " " + a.RulesetHash + " " + a.ScannerVersion
 }
+
+// APIVersion is the registry's interface version, so the bot can tell what
+// Attest takes. 2: Attest takes the dependency list (deps.gno);
+// LatestHashes includes the scanner version.
+func APIVersion() int { return 2 }

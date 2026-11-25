@@ -16,14 +16,14 @@ const (
 func TestFindingFunc(cur realm, t *testing.T) {
 	reset()
 	addBot(cur)
-	attest(cur, "gno.land/r/demo/fv", hash("c"), "B01,high,PROVEN,vault.gno,69,Ledger;B05,critical,STATIC WARNING,vault.gno,9,Store.Pay", 0)
+	attest(cur, "gno.land/r/demo/fv", hash("c"), "B01,high,PROVEN,vault.gno,69,Ledger;B05,critical,STATIC WARNING,vault.gno,9,Store.Pay", "")
 	a, _ := Latest("gno.land/r/demo/fv")
 	uassert.Equal(t, "Ledger", a.Findings[0].Func)
 	uassert.Equal(t, "Store.Pay", a.Findings[1].Func)
 	for _, bad := range []string{"1x", "a b", "a..b", "a-b", ""} {
 		testing.SetRealm(testing.NewUserRealm(botAddr))
 		uassert.AbortsWithMessage(t, cur, "invalid function name: "+bad, func() {
-			Attest(cross(cur), "gno.land/r/demo/fv", hash("a"), "0.1.0", hash("b"), "x", hash("c"), "ipfs://bafy", "B01,high,PROVEN,vault.gno,69,"+bad, 0, 0, 0)
+			Attest(cross(cur), "gno.land/r/demo/fv", hash("a"), "0.1.0", hash("b"), "x", hash("c"), "ipfs://bafy", "B01,high,PROVEN,vault.gno,69,"+bad, "")
 		})
 	}
 }
@@ -32,7 +32,7 @@ func TestAddDetail(cur realm, t *testing.T) {
 	reset()
 	addBot(cur)
 	p := "gno.land/r/demo/dv"
-	attest(cur, p, hash("c"), "B01,high,PROVEN,vault.gno,69,Ledger;B05,critical,NOT REPRODUCED,vault.gno,35", 0)
+	attest(cur, p, hash("c"), "B01,high,PROVEN,vault.gno,69,Ledger;B05,critical,NOT REPRODUCED,vault.gno,35", "")
 	a, _ := Latest(p)
 
 	// Only the attestation's own attester.
@@ -97,7 +97,7 @@ func TestAddDetailTotalLimit(cur realm, t *testing.T) {
 	for i := 0; i < 8; i++ {
 		fs = append(fs, "B01,high,PROVEN,vault.gno,1")
 	}
-	attest(cur, p, hash("c"), strings.Join(fs, ";"), 0)
+	attest(cur, p, hash("c"), strings.Join(fs, ";"), "")
 	a, _ := Latest(p)
 	big := strings.Repeat("x", 6000)
 	for i := 0; i < 5; i++ { // 5 x 6000 = 30000
@@ -114,10 +114,10 @@ func TestVersions(cur realm, t *testing.T) {
 	reset()
 	addBot(cur)
 	base := "gno.land/r/" + alice.String() + "/vault"
-	attest(cur, base+"/v2", hash("d"), "", 0)
-	attest(cur, base+"/v1", hash("c"), "B01,high,PROVEN,vault.gno,69,Ledger;B05,critical,STATIC WARNING,vault.gno,35", 0)
-	attest(cur, base+"/v10", hash("e"), "B03,critical,STATIC WARNING,vault.gno,3", 0)
-	attest(cur, "gno.land/r/demo/other/v1", hash("f"), "", 0)
+	attest(cur, base+"/v2", hash("d"), "", "")
+	attest(cur, base+"/v1", hash("c"), "B01,high,PROVEN,vault.gno,69,Ledger;B05,critical,STATIC WARNING,vault.gno,35", "")
+	attest(cur, base+"/v10", hash("e"), "B03,critical,STATIC WARNING,vault.gno,3", "")
+	attest(cur, "gno.land/r/demo/other/v1", hash("f"), "", "")
 
 	vs := Versions(base + "/v2")
 	urequire.Equal(t, 3, len(vs))
@@ -158,7 +158,7 @@ func TestPassportFindings(cur realm, t *testing.T) {
 	reset()
 	addBot(cur)
 	p := "gno.land/r/demo/pf/v1"
-	attest(cur, p, hash("c"), "B01,high,PROVEN,vault.gno,69,Ledger;B05,critical,NOT REPRODUCED,vault.gno,35,Deposit;B09,high,STATIC WARNING,pay.gno,12;B42,medium,STATIC WARNING,x.gno,1", 0)
+	attest(cur, p, hash("c"), "B01,high,PROVEN,vault.gno,69,Ledger;B05,critical,NOT REPRODUCED,vault.gno,35,Deposit;B09,high,STATIC WARNING,pay.gno,12;B42,medium,STATIC WARNING,x.gno,1", "")
 	a, _ := Latest(p)
 	testing.SetRealm(testing.NewUserRealm(botAddr))
 	AddDetail(cross(cur), p, a.ID, 0, snippet, "inserted a ledger entry with Set [x](javascript:alert(1))", exploit+"\n```\n# injected", "| alice | 5 |", "| alice | 5 |\n| bouncer-probe | 5 |")
@@ -193,16 +193,16 @@ func TestBadge(cur realm, t *testing.T) {
 	uassert.True(t, strings.HasPrefix(Badge(p), "[![Bouncer: not scanned](data:image/svg+xml;base64,"))
 	uassert.Equal(t, "", Badge("not a path"))
 
-	attest(cur, p, hash("c"), "B01,high,PROVEN,vault.gno,69", 0)
+	attest(cur, p, hash("c"), "B01,high,PROVEN,vault.gno,69", "")
 	got := Badge(p)
 	uassert.True(t, strings.HasPrefix(got, "[![Bouncer: grade B, score 75, not recommended for integration](data:image/svg+xml;base64,"), got)
 	uassert.True(t, strings.HasSuffix(got, ":realm/"+p+")"), got)
 	uassert.True(t, strings.Contains(Render("realm/"+p), got), "badge on page")
 	uassert.True(t, strings.Contains(Render("realm/"+p), `out += bouncer.Badge("`+p+`")`), "snippet")
 
-	attest(cur, p, hash("d"), "B01,high,NOT REPRODUCED,vault.gno,69", 0)
+	attest(cur, p, hash("d"), "B01,high,NOT REPRODUCED,vault.gno,69", "")
 	uassert.True(t, strings.Contains(Badge(p), "score 90, review before integration"), Badge(p)[:120])
-	attest(cur, p, hash("e"), "", 0)
+	attest(cur, p, hash("e"), "", "")
 	uassert.True(t, strings.Contains(Badge(p), "score 100, no known Critical or High issues"))
 }
 
@@ -218,7 +218,63 @@ func TestBotReads(cur realm, t *testing.T) {
 	uassert.Equal(t, "1 gno.land/r/demo/a\n", OpenRequestsText(1))
 
 	uassert.Equal(t, "", LatestHashes("gno.land/r/demo/a"))
-	attest(cur, "gno.land/r/demo/a", hash("c"), "B01,high,PROVEN,My-Vault.gno,3", 0)
+	attest(cur, "gno.land/r/demo/a", hash("c"), "B01,high,PROVEN,My-Vault.gno,3", "")
 	uassert.Equal(t, hash("a")+" "+hash("b")+" 0.1.0", LatestHashes("gno.land/r/demo/a"))
 	uassert.Equal(t, "2 gno.land/r/demo/b\n", OpenRequestsText(10)) // attest closed request 1
+}
+
+func TestDependencyTrustIsLive(cur realm, t *testing.T) {
+	reset()
+	addBot(cur)
+	app := "gno.land/r/demo/app"
+	lib, mid, bad := "gno.land/p/demo/lib", "gno.land/p/demo/mid", "gno.land/r/demo/bad"
+	attest(cur, app, hash("c"), "", "d,"+lib+";d,"+bad+";i,"+mid)
+	a, _ := Latest(app)
+	// Nothing attested yet: three unverified, 2 points each.
+	uassert.Equal(t, 3, a.Deps.Unverified)
+	uassert.Equal(t, 94, a.Score)
+	uassert.Equal(t, DepUnverified, a.Deps.List[0].Status)
+	uassert.False(t, Check(app, Strict()))
+
+	// The dependencies get attested later; the app's score follows.
+	attest(cur, lib, hash("c"), "", "")
+	attest(cur, mid, hash("c"), "B01,high,NOT REPRODUCED,m.gno,3", "")
+	attest(cur, bad, hash("c"), "B05,critical,PROVEN,b.gno,9", "")
+	a, _ = Latest(app)
+	uassert.Equal(t, DepVerified, a.Deps.List[0].Status)
+	uassert.Equal(t, 1, a.Deps.DirectAtRisk)
+	uassert.Equal(t, 1, a.Deps.IndirectAtRisk)
+	uassert.Equal(t, 0, a.Deps.Unverified)
+	uassert.Equal(t, 85, a.Score) // 100 - 10 - 5
+	uassert.Equal(t, "B", a.Grade)
+	uassert.Equal(t, VerdictClear, a.Verdict) // the verdict follows findings only
+	s, _ := Score(app)
+	uassert.Equal(t, 85, s)
+	page := Render("realm/" + app)
+	uassert.True(t, strings.Contains(page, "## 85 / 100 · Grade B"), "live score on page")
+	uassert.True(t, strings.Contains(page, "| 🔴 At risk |"), "status column")
+	uassert.True(t, strings.Contains(page, "1 direct at risk, 1 indirect at risk, 0 unverified"), "counts")
+	uassert.True(t, strings.Contains(Badge(app), "score 85"), "badge is live")
+
+	// History uses current statuses too, so a page never disagrees with itself.
+	h := History(app)
+	uassert.Equal(t, 85, h[0].Score)
+}
+
+func TestAttestRejectsBadDeps(cur realm, t *testing.T) {
+	reset()
+	addBot(cur)
+	for _, bad := range []string{"x,gno.land/p/demo/a", "d,notapath", "d,gno.land/r/demo/app", "d,gno.land/p/demo/a;i,gno.land/p/demo/a", "d,"} {
+		testing.SetRealm(testing.NewUserRealm(botAddr))
+		uassert.AbortsWithMessage(t, cur, panicFor(bad), func() {
+			Attest(cross(cur), "gno.land/r/demo/app", hash("a"), "0.1.0", hash("b"), "x", hash("c"), "ipfs://bafy", "", bad)
+		})
+	}
+}
+
+func panicFor(deps string) string {
+	if deps == "d,gno.land/r/demo/app" || deps == "d,gno.land/p/demo/a;i,gno.land/p/demo/a" {
+		return "duplicate or self dependency"
+	}
+	return "invalid dependency entry"
 }

@@ -95,7 +95,8 @@ func TestDetailsLimits(t *testing.T) {
 }
 
 // fakeNode serves the registry reads and the demo vault's source.
-func fakeNode(t *testing.T, pkgpath, dir, open, latest string) *httptest.Server {
+// api, if given, is the registry's APIVersion (none: an API-1 registry).
+func fakeNode(t *testing.T, pkgpath, dir, open, latest string, api ...int) *httptest.Server {
 	files := map[string][]byte{}
 	var names []string
 	entries, err := os.ReadDir(dir)
@@ -119,6 +120,10 @@ func fakeNode(t *testing.T, pkgpath, dir, open, latest string) *httptest.Server 
 				out = []byte("(" + strconv.Quote(open) + " string)")
 			case registry + ".LatestHashes(" + strconv.Quote(pkgpath) + ")":
 				out = []byte("(" + strconv.Quote(latest) + " string)")
+			case registry + ".APIVersion()":
+				if len(api) > 0 {
+					out = []byte("(" + strconv.Itoa(api[0]) + " int)")
+				}
 			}
 		case `"vm/qfile"`:
 			out = files[string(data)]
@@ -139,7 +144,7 @@ func fakeGnokey(t *testing.T) (bin, logFile string) {
 	bin = filepath.Join(dir, "gnokey")
 	script := "#!/bin/sh\nread pw\n[ \"$pw\" = secret ] || { echo 'bad password'; exit 1; }\n" +
 		"fn=''; for a in \"$@\"; do [ \"$prev\" = -func ] && fn=$a; prev=$a; done\n" +
-		"echo \"$fn\" >> " + logFile + "\necho '(7 uint64)'\necho ''\necho 'OK!'\n"
+		"echo \"$fn\" >> " + logFile + "\necho \"$*\" >> " + logFile + ".args\necho '(7 uint64)'\necho ''\necho 'OK!'\n"
 	if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -301,6 +306,56 @@ func TestUnchangedNeedsEveryField(t *testing.T) {
 	for _, c := range cases {
 		if got := Unchanged(c.latest, src, rs, tv); got != c.want {
 			t.Errorf("Unchanged(%q) = %v, want %v", c.latest, got, c.want)
+		}
+	}
+}
+
+func TestPrepareAndSubmitWithDependencies(t *testing.T) {
+	pkgpath := "gno.land/r/demo/vault/v2"
+	srv := fakeNode(t, pkgpath, "../../demo/vault/v2", "9 "+pkgpath+"\n", "", 2)
+	defer srv.Close()
+	work := t.TempDir()
+	plans, err := Prepare(context.Background(), PrepareConfig{
+		Client: chain.NewClient(srv.URL), Registry: registry, WorkDir: work,
+		ReportURLBase: "https://example.org/r", Toolchain: "t", Limit: 5,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// avl is not served by the fake node: it is still listed as a direct
+	// dependency, and its own imports are skipped.
+	if len(plans) != 1 || plans[0].Action != "attest" || plans[0].Attest.API != 2 || plans[0].Attest.Deps != "d,gno.land/p/nt/avl/v0" {
+		t.Fatalf("%+v", plans[0].Attest)
+	}
+	body, _ := os.ReadFile(filepath.Join(work, plans[0].ReportFile))
+	if !strings.Contains(string(body), `"path": "gno.land/p/nt/avl/v0"`) {
+		t.Fatal("report lacks the dependency list")
+	}
+	bin, calls := fakeGnokey(t)
+	signer := chain.Signer{Gnokey: bin, Key: "bot", Password: "secret", ChainID: "dev", Remote: "x", GasFee: "1ugnot", GasWanted: "1"}
+	if err := Submit(context.Background(), SubmitConfig{Signer: signer, Registry: registry, WorkDir: work}); err != nil {
+		t.Fatal(err)
+	}
+	args, _ := os.ReadFile(calls + ".args")
+	if !strings.Contains(string(args), "-func Attest") || !strings.Contains(string(args), "-args d,gno.land/p/nt/avl/v0 ") ||
+		strings.Contains(string(args), "-args 0 -args 0 -args 0") {
+		t.Fatalf("attest args %s", args)
+	}
+}
+
+func TestValidatePlanDeps(t *testing.T) {
+	ok := Plan{RequestID: "1", PkgPath: "gno.land/r/demo/a", Action: "attest",
+		Attest: &AttestArgs{API: 2, ReportURI: "https://example.org/r/x.json", Deps: "d,gno.land/p/nt/avl/v0;i,gno.land/p/nt/ufmt/v0"}}
+	if err := validatePlan(ok); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range []string{"x,gno.land/p/a/b", "d,gno.land/p/a/b;", "d,../../etc", "d,gno.land/p/a/b -broadcast"} {
+		bad := ok
+		a := *ok.Attest
+		a.Deps = d
+		bad.Attest = &a
+		if validatePlan(bad) == nil {
+			t.Errorf("accepted deps %q", d)
 		}
 	}
 }

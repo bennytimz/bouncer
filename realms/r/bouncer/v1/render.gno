@@ -59,7 +59,7 @@ func renderNoticeboard() string {
 	} else {
 		b.WriteString("| Package | Score | Grade | Verdict |\n| --- | --- | --- | --- |\n")
 		for _, p := range recent {
-			a := getRecord(p).history[len(getRecord(p).history)-1]
+			a, _ := Latest(p)
 			b.WriteString("| " + passportLink(p) + " | " + strconv.Itoa(a.Score) + " | " + a.Grade + " | " + verdictText(a.Verdict) + " |\n")
 		}
 		b.WriteString("\n")
@@ -82,7 +82,7 @@ func renderPassport(pkgpath string) string {
 		b.WriteString("Bouncer has not attested this package yet. [Request a scan](" + webPath() + ").\n")
 		return b.String()
 	}
-	a := rec.history[len(rec.history)-1]
+	a, _ := Latest(pkgpath)
 
 	b.WriteString("## " + strconv.Itoa(a.Score) + " / 100 · Grade " + a.Grade + " · " + verdictText(a.Verdict) + "\n\n")
 	b.WriteString(Badge(pkgpath) + "\n\n")
@@ -115,8 +115,8 @@ func renderPassport(pkgpath string) string {
 	if u := reportURL(a.ReportURI); u != "" {
 		row("Full report", "[report]("+u+"), hash "+sanitize.InlineCode(a.ReportHash[:12]))
 	}
-	row("Dependencies", strconv.Itoa(a.Deps.DirectAtRisk)+" direct at risk, "+strconv.Itoa(a.Deps.IndirectAtRisk)+" indirect at risk, "+strconv.Itoa(a.Deps.Unverified)+" unverified")
 	b.WriteString("\n")
+	renderDeps(&b, a.Deps)
 
 	if len(rec.replies) > 0 {
 		b.WriteString("## Author replies\n\n")
@@ -150,7 +150,7 @@ func renderPassport(pkgpath string) string {
 	if len(rec.history) > 1 {
 		b.WriteString("## Scans of this version\n\n| Date | Score | Grade | Findings | Change |\n| --- | --- | --- | --- | --- |\n")
 		for i := len(rec.history) - 1; i >= 0; i-- {
-			h := rec.history[i]
+			h := live(rec.history[i])
 			change := "first scan"
 			if i > 0 {
 				change = diffFindings(rec.history[i-1].Findings, h.Findings)
@@ -231,7 +231,7 @@ func renderVersions(b *strings.Builder, pkgpath string) {
 	b.WriteString("| Version | Score | Grade | Verdict | Change from the version before |\n| --- | --- | --- | --- | --- |\n")
 	for i := len(vs) - 1; i >= 0; i-- {
 		cur := getRecord(vs[i]).history
-		a := cur[len(cur)-1]
+		a := live(cur[len(cur)-1])
 		change := "first version scanned"
 		if i > 0 {
 			prev := getRecord(vs[i-1]).history
@@ -304,4 +304,40 @@ func reportURL(uri string) string {
 		uri = "https://ipfs.filebase.io/ipfs/" + cid
 	}
 	return sanitize.URL(uri)
+}
+
+// renderDeps shows dependency trust as it stands now, direct first.
+func renderDeps(b *strings.Builder, d Deps) {
+	b.WriteString("## Dependencies\n\n")
+	if len(d.List) == 0 {
+		b.WriteString("No `gno.land` imports.\n\n")
+		return
+	}
+	b.WriteString(strconv.Itoa(d.DirectAtRisk) + " direct at risk, " + strconv.Itoa(d.IndirectAtRisk) + " indirect at risk, " +
+		strconv.Itoa(d.Unverified) + " unverified. A dependency at risk does not mean this package is exploitable; " +
+		"an unverified one has not been scanned yet, which is not a finding.\n\n")
+	b.WriteString("| Dependency | Import | Status |\n| --- | --- | --- |\n")
+	for _, direct := range []bool{true, false} {
+		for _, dep := range d.List {
+			if dep.Direct != direct {
+				continue
+			}
+			kind := "indirect"
+			if direct {
+				kind = "direct"
+			}
+			b.WriteString("| " + passportLink(dep.Path) + " | " + kind + " | " + depStatusText(dep.Status) + " |\n")
+		}
+	}
+	b.WriteString("\n")
+}
+
+func depStatusText(s string) string {
+	switch s {
+	case DepVerified:
+		return "🟢 Verified"
+	case DepAtRisk:
+		return "🔴 At risk"
+	}
+	return "⚪ Unverified"
 }

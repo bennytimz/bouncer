@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/bennytimz/bouncer/internal/parse"
 	"github.com/bennytimz/bouncer/internal/prove/gen"
@@ -271,6 +272,7 @@ func TestInfraFailure(t *testing.T) {
 		"FAIL    ./target \t[setup failed]\n":                                                "", // the exploit did not compile
 		"--- FAIL: TestX\nFAIL    ./target \t1.2s\n":                                         "",
 		"ok      ./target \t1.2s\n":                                                          "",
+		"/x/pkg/mod/gno.land/p/nt/seqid/v0: modcache already locked\nFAIL    ./../x/pkg/mod/gno.land/p/nt/seqid/v0 \t[setup failed]\n": "gno test could not load gno.land/p/nt/seqid/v0 [setup failed]: another gno process held the module cache lock",
 	}
 	for out, want := range cases {
 		if got := infraFailure(out); got != want {
@@ -308,6 +310,8 @@ func TestParallelMatchesSequential(t *testing.T) {
 // An attempt that hits a toolchain load failure is run again, and the
 // retry is recorded; it is not labelled NOT REPRODUCED.
 func TestInfraErrorIsRetried(t *testing.T) {
+	defer func(d time.Duration) { retryPause = d }(retryPause)
+	retryPause = 0
 	realGno, err := exec.LookPath("gno")
 	if err != nil {
 		t.Skip("gno not installed")

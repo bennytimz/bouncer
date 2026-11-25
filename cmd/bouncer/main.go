@@ -2,6 +2,7 @@
 // finds, and runs the scanner bot.
 //
 //	bouncer scan [-format json|text] <dir>
+//	bouncer gate [-policy strict|standard|custom] <dir>...
 package main
 
 import (
@@ -22,6 +23,7 @@ const usage = `usage: bouncer <command> [flags]
 commands:
   scan [-format json|text] <dir>   scan the Gno package in dir
   prove [flags] <dir>              scan, then run generated exploits for each finding
+  gate [flags] <dir>...            pass or fail packages against a policy (for CI)
   bot <prepare|submit|once>        the scanner bot: serve open scan requests
 `
 
@@ -39,6 +41,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return scan(args[1:], stdout, stderr)
 	case "prove":
 		return proveCmd(args[1:], stdout, stderr)
+	case "gate":
+		return gateCmd(args[1:], stdout, stderr)
 	case "bot":
 		return botCmd(args[1:], stdout, stderr)
 	case "-h", "-help", "--help", "help":

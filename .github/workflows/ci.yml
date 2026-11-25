@@ -87,3 +87,36 @@ jobs:
 
       - name: gno test
         run: gno test ./corpus/... ./realms/... ./demo/...
+
+  # Runs the reusable action (.github/actions/bouncer) the way another repo
+  # would: Bouncer's own deployables must pass, and the vulnerable demo
+  # vault must be stopped.
+  gate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Gate Bouncer's own packages
+        uses: ./.github/actions/bouncer
+        with:
+          paths: |
+            realms/r/bouncer/v1
+            realms/p/bouncer/badge/v0
+            realms/r/bouncer/grounds
+            demo/vault/v2
+
+      - name: Gate the vulnerable demo vault (must fail)
+        id: vault-v1
+        continue-on-error: true
+        uses: ./.github/actions/bouncer
+        with:
+          paths: demo/vault/v1
+
+      - name: Require the vulnerable vault to be stopped
+        env:
+          OUTCOME: ${{ steps.vault-v1.outcome }}
+          RESULT: ${{ steps.vault-v1.outputs.result }}
+        run: |
+          echo "vault/v1 gate: outcome=$OUTCOME result=$RESULT"
+          test "$OUTCOME" = failure && test "$RESULT" = fail

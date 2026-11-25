@@ -195,6 +195,8 @@ Not yet run on GitHub Actions or testnet: the registry with these functions is n
 
 One unexplained `go test ./internal/prove` failure was seen once on the onyx toolchain (output lost); 120 concurrent runs did not reproduce it. On 2026-11-25 16 concurrent `bouncer prove demo/vault/v1` runs reproduced it once: the first attempt failed with `FAIL ./…/pkg/mod/gno.land/p/nt/avl/v0 [setup failed]`, that is, `gno test` could not load a cached dependency under load (the cache files were not rewritten). Fix: the prover treats `[setup failed]` outside `./target`, and `[test system panic]`, as an infrastructure error, runs the attempt once more, and records it in `proof.infra_retries`. Attempts run one at a time unless `-parallel` (max 4) is given. Never run more than 4 `gno test` processes at once on the dev machine: 24 got the session OOM-killed.
 
+**Likely cause, found 2026-11-25:** a `go test ./...` run (prover, bot and score tests side by side) failed the same way, and this time gno printed `<dir>/pkg/mod/gno.land/p/nt/seqid/v0: modcache already locked` before the `[setup failed]` lines. Concurrent gno processes contend for the module cache lock in `$GNOHOME/pkg/mod`, and the loser reports the cached package as a setup failure. The prover's infra reason now names the lock when gno prints it, and the retry waits 2 s first; the score parity test retries on the same message.
+
 ## Training Grounds on a real chain (2026-11-25, gnodev on the onyx tree)
 
 `gnodev local -root ~/src/gno-onyx` with `realms/r/bouncer/grounds{,/b01,/b05}`, transactions signed by gnodev's premined `test1` key in a scratch keybase:

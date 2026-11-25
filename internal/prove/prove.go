@@ -61,6 +61,10 @@ const MaxParallel = 4
 // again before the prover moves on.
 const infraRetries = 1
 
+// retryPause is the wait before an infrastructure retry. A variable so
+// tests can shorten it.
+var retryPause = 2 * time.Second
+
 func (o *Options) defaults() {
 	if o.Gno == "" {
 		o.Gno = "gno"
@@ -178,6 +182,11 @@ func runWithRetry(ctx context.Context, pkg *parse.Package, a gen.Attempt, mk gen
 			return r
 		}
 		fmt.Fprintln(opts.Log, "; retrying")
+		// Give another gno process time to release the module cache.
+		select {
+		case <-ctx.Done():
+		case <-time.After(retryPause):
+		}
 	}
 }
 
@@ -371,13 +380,18 @@ var toolchainFail = regexp.MustCompile(`(?m)^FAIL\s+(\S+)\s+\[(setup failed|test
 // heavy load so far. A target that fails to load is the exploit's problem
 // (it did not compile), so it is not infrastructure.
 func infraFailure(output string) string {
+	locked := strings.Contains(output, "modcache already locked")
 	for _, m := range toolchainFail.FindAllStringSubmatch(output, -1) {
 		if m[2] == "test system panic" || m[1] != "./target" {
 			pkg := filepath.ToSlash(m[1])
 			if _, mod, ok := strings.Cut(pkg, "/pkg/mod/"); ok {
 				pkg = mod // a cached dependency; the local directory is not reported
 			}
-			return "gno test could not load " + pkg + " [" + m[2] + "]"
+			msg := "gno test could not load " + pkg + " [" + m[2] + "]"
+			if locked {
+				msg += ": another gno process held the module cache lock"
+			}
+			return msg
 		}
 	}
 	return ""

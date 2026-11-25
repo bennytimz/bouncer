@@ -1,0 +1,114 @@
+name: Bouncer gate
+description: >-
+  Scan Gno packages with Bouncer, prove what it finds with generated
+  exploits, and fail the job if a package does not meet the policy.
+  A high score means Bouncer found no issues with its current rules.
+  It is not a guarantee of safety.
+
+inputs:
+  paths:
+    description: Package directories to gate, separated by spaces or newlines.
+    required: true
+  policy:
+    description: custom (no PROVEN findings, score >= min-score), strict or standard (as the registry defines them).
+    default: custom
+  min-score:
+    description: Minimum score. Empty means 75 for custom, the policy's own for strict and standard.
+    default: ""
+  prove:
+    description: Run generated exploits (true) or only scan (false).
+    default: "true"
+  deps:
+    description: Check dependency trust against the registry (needs registry API 2).
+    default: "false"
+  registry:
+    description: Registry realm path, for deps.
+    default: gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v1
+  rpc:
+    description: Node RPC address, for deps.
+    default: https://rpc.onyx.testnets.gno.land:443
+  go-version:
+    description: Go version used to build gno and bouncer.
+    default: "1.27.4"
+  gno-commit:
+    description: gnolang/gno commit to build the gno toolchain from.
+    default: fc79041f4cd1a7b3ed4b316dc5ac14162eb78730 # v1.8.0-rc.1, what onyx-1 runs
+
+outputs:
+  result:
+    description: pass or fail
+    value: ${{ steps.gate.outputs.result }}
+  report:
+    description: Path of the JSON results.
+    value: ${{ steps.gate.outputs.report }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v6
+      with:
+        go-version: ${{ inputs.go-version }}
+        cache-dependency-path: ${{ github.action_path }}/../../../go.mod
+
+    - name: Restore gno toolchain
+      id: gno-toolchain
+      if: inputs.prove == 'true'
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/gno
+          ~/go/bin/gno
+        key: gno-${{ runner.os }}-go${{ inputs.go-version }}-${{ inputs.gno-commit }}
+
+    - name: Build gno toolchain
+      if: inputs.prove == 'true' && steps.gno-toolchain.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        GNO_COMMIT: ${{ inputs.gno-commit }}
+      run: |
+        rm -rf ~/gno
+        git init -q ~/gno
+        cd ~/gno
+        git remote add origin https://github.com/gnolang/gno.git
+        git fetch -q --depth 1 origin "$GNO_COMMIT"
+        git checkout -q FETCH_HEAD
+        make install.gno
+
+    - name: Gno module cache
+      if: inputs.prove == 'true'
+      uses: actions/cache@v4
+      with:
+        path: ~/.config/gno/pkg/mod
+        key: gnomod-${{ inputs.gno-commit }}-${{ hashFiles('**/gnomod.toml') }}
+        restore-keys: gnomod-${{ inputs.gno-commit }}-
+
+    - name: Build bouncer
+      shell: bash
+      working-directory: ${{ github.action_path }}/../../..
+      run: go build -o "$RUNNER_TEMP/bouncer" ./cmd/bouncer
+
+    - name: Gate
+      id: gate
+      shell: bash
+      env:
+        PATHS: ${{ inputs.paths }}
+        POLICY: ${{ inputs.policy }}
+        MIN_SCORE: ${{ inputs.min-score }}
+        PROVE: ${{ inputs.prove }}
+        DEPS: ${{ inputs.deps }}
+        REGISTRY: ${{ inputs.registry }}
+        RPC: ${{ inputs.rpc }}
+      run: |
+        export PATH="$HOME/go/bin:$PATH"
+        args=(-policy "$POLICY" -prove="$PROVE" -deps="$DEPS" -registry "$REGISTRY" -rpc "$RPC" -summary "$GITHUB_STEP_SUMMARY")
+        if [ -n "$MIN_SCORE" ]; then args+=(-min-score "$MIN_SCORE"); fi
+        read -r -d '' -a dirs < <(printf '%s\0' "$PATHS" | tr '\n' ' ') || true
+        report="$RUNNER_TEMP/bouncer-gate.json"
+        echo "report=$report" >> "$GITHUB_OUTPUT"
+        set +e
+        "$RUNNER_TEMP/bouncer" gate "${args[@]}" -json "$report" -q "${dirs[@]}"
+        code=$?
+        set -e
+        if [ "$code" -eq 0 ]; then echo "result=pass" >> "$GITHUB_OUTPUT"; exit 0; fi
+        if [ "$code" -eq 1 ]; then echo "result=fail" >> "$GITHUB_OUTPUT"; echo "::error::Bouncer gate failed; see the job summary"; exit 1; fi
+        echo "::error::bouncer gate could not run (exit $code)"; exit "$code"

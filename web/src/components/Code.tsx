@@ -65,7 +65,7 @@ export function Code({
 
   const hl = new Set(highlightLines)
   return (
-    <figure className={`card overflow-hidden ${className}`}>
+    <figure className={`card min-w-0 max-w-full overflow-hidden ${className}`}>
       {(title || copy) && (
         <figcaption className="flex items-center justify-between gap-3 border-b border-ink-700 px-4 py-2">
           <span className="truncate font-mono text-xs text-fg-muted">{title}</span>

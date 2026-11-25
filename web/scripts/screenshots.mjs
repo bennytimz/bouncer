@@ -18,7 +18,7 @@ for (const [name, vp] of [['desktop', { width: 1440, height: 900 }], ['mobile', 
   for (const r of routes) {
     await page.goto(base + r, { waitUntil: 'networkidle' })
     await page.waitForTimeout(1200)
-    const file = `${out}/${name}-${(r.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'home').slice(0, 60)}.png`
+    const file = `${out}/${name}-${(r.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'home').slice(-48)}.png`
     await page.screenshot({ path: file, fullPage: true })
     console.log(file, errors.length ? `ERRORS: ${errors.splice(0).join(' | ')}` : '')
   }

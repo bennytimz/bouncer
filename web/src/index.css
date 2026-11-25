@@ -126,3 +126,19 @@
   background: color-mix(in oklab, var(--color-brass-400) 12%, transparent);
   box-shadow: inset 2px 0 0 var(--color-brass-400);
 }
+
+/* The PROVEN rubber stamp. */
+.stamp {
+  display: inline-block;
+  flex-shrink: 0;
+  padding: 2px 8px;
+  font-family: var(--font-pixel);
+  font-size: 13px;
+  letter-spacing: 0.12em;
+  color: var(--color-red);
+  border: 2px solid var(--color-red);
+  border-radius: 3px;
+  transform: rotate(-4deg);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-red) 30%, transparent);
+  background: var(--color-red-tint);
+}

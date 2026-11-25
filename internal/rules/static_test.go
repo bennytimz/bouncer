@@ -162,3 +162,53 @@ func Set(cur realm) { t.Set("k", cur.Previous()) }`, []string{"B08 Set"}},
 		})
 	})
 }
+
+// Regressions from checking the mainnet census findings by hand
+// (docs/census.md). The shapes are reduced; no realm is named.
+func TestCensusFalseAlarms(t *testing.T) {
+	t.Run("B05 refusing attached coins", func(t *testing.T) {
+		runStatic(t, rules.B05{}, []staticCase{
+			{"len(OriginSend()) refusal", `package x
+import "chain/runtime/unsafe"
+func assertNoCoins(_ int, rlm realm) {
+	if rlm.Previous().IsUser() && len(unsafe.OriginSend()) != 0 { panic("attached coins not allowed") }
+}`, nil},
+			{"IsZero refusal", `package x
+import "chain/runtime/unsafe"
+func Do(cur realm) {
+	if cur.Previous().IsUser() && !unsafe.OriginSend().IsZero() { panic("no coins") }
+}`, nil},
+			{"a payment read next to a refusal is still flagged", `package x
+import "chain/runtime/unsafe"
+var credit int64
+func Pay(cur realm) {
+	if !cur.Previous().IsUser() || len(unsafe.OriginSend()) == 0 { panic("users pay") }
+	credit += unsafe.OriginSend().AmountOf("ugnot")
+}`, []string{"B05 Pay"}},
+		})
+	})
+	t.Run("B03 internal tree wrapper", func(t *testing.T) {
+		runStatic(t, rules.B03{}, []staticCase{
+			{"getter returns a clone, trees stay inside", `package x
+type Tree struct{ m map[string]any }
+func NewTree() *Tree { return &Tree{m: map[string]any{}} }
+func (t *Tree) Iterate(fn func(k string, v any) bool) { for k, v := range t.m { if fn(k, v) { return } } }
+type Pool struct{ t *Tree }
+func (p *Pool) Clone() *Pool { return &Pool{} }
+var pools = map[string]*Pool{}
+func GetPool(k string) *Pool { return pools[k].Clone() }`, nil},
+		})
+	})
+	t.Run("B03 callback stored in a closure for an upgrade registry", func(t *testing.T) {
+		runStatic(t, rules.B03{}, []staticCase{
+			{"registered, called later behind the registry's own checks", `package x
+type registry struct{}
+func (registry) Register(_ int, rlm realm, fn func(_ int, rlm realm, s any) any) {}
+var reg registry
+func RegisterInitializer(cur realm, init func(_ int, rlm realm, s map[string]int) any) {
+	wrapped := func(_ int, rlm realm, s any) any { return init(0, rlm, s.(map[string]int)) }
+	reg.Register(0, cur, wrapped)
+}`, nil},
+		})
+	})
+}

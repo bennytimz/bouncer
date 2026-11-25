@@ -33,8 +33,17 @@ import (
 // signature names one of the realm's types (the guide's defense in depth).
 //
 // Known limits:
-//   - Only direct calls of the parameter (p(...), defer p(...)) are seen; a
-//     callback copied into another variable or stored first is missed.
+//   - Only direct calls of the parameter (p(...), defer p(...)) in the
+//     function's own body are seen. A callback copied into another
+//     variable, stored first, or called from inside a function literal
+//     (which runs later, perhaps behind checks in another package, as in an
+//     upgrade registry that only accepts callers from its own path) is
+//     missed.
+//   - A method is flagged only if an outside caller can hold a receiver
+//     carrying this realm's state: an exported package variable of its
+//     type, or an exported function returning a value of its type rooted
+//     at a package variable. Getters that return copies, read-only views or
+//     fresh values do not count.
 //   - Interface parameters are not flagged: whether a method call on them
 //     runs under this realm depends on the implementing value's storage,
 //     which a syntax-level rule cannot see.
@@ -96,12 +105,16 @@ func B03Sites(pkg *parse.Package) []B03Site {
 		return nil
 	}
 	local := localTypes(pkg)
+	exposed := exposedTypes(pkg)
 	var out []B03Site
 	for _, f := range pkg.Files {
 		for _, d := range f.AST.Decls {
 			fd, ok := d.(*ast.FuncDecl)
 			if !ok || fd.Body == nil || !fd.Name.IsExported() {
 				continue
+			}
+			if fd.Recv != nil && !exposed[recvType(fd)] {
+				continue // no outside caller can hold a receiver with this realm's state
 			}
 			callbacks := map[string]int{}
 			types := map[string]*ast.FuncType{}
@@ -126,6 +139,9 @@ func B03Sites(pkg *parse.Package) []B03Site {
 			}
 			seen := map[string]bool{}
 			ast.Inspect(fd.Body, func(n ast.Node) bool {
+				if _, ok := n.(*ast.FuncLit); ok {
+					return false // runs later, under checks this rule cannot see
+				}
 				call, ok := n.(*ast.CallExpr)
 				if !ok {
 					return true
@@ -208,6 +224,96 @@ func handsReference(ft *ast.FuncType) bool {
 		}
 	}
 	return false
+}
+
+// exposedTypes returns the local type names an outside caller can obtain a
+// value of that carries this realm's state: the type of an exported package
+// variable, or the result type of an exported function that returns
+// something rooted at a package variable.
+func exposedTypes(pkg *parse.Package) map[string]bool {
+	vars := packageVars(pkg)
+	out := map[string]bool{}
+	name := func(e ast.Expr) string {
+		for {
+			switch x := e.(type) {
+			case *ast.StarExpr:
+				e = x.X
+			case *ast.ArrayType:
+				e = x.Elt
+			case *ast.MapType:
+				e = x.Value
+			case *ast.Ident:
+				return x.Name
+			default:
+				return ""
+			}
+		}
+	}
+	for _, f := range pkg.Files {
+		for _, d := range f.AST.Decls {
+			switch x := d.(type) {
+			case *ast.GenDecl:
+				if x.Tok != token.VAR {
+					continue
+				}
+				for _, s := range x.Specs {
+					vs := s.(*ast.ValueSpec)
+					for i, n := range vs.Names {
+						if !n.IsExported() {
+							continue
+						}
+						if vs.Type != nil {
+							out[name(vs.Type)] = true
+						} else if i < len(vs.Values) {
+							v := vs.Values[i]
+							if u, ok := v.(*ast.UnaryExpr); ok && u.Op == token.AND {
+								v = u.X
+							}
+							if cl, ok := v.(*ast.CompositeLit); ok {
+								out[name(cl.Type)] = true
+							}
+						}
+					}
+				}
+			case *ast.FuncDecl:
+				if x.Recv != nil || !x.Name.IsExported() || x.Body == nil || x.Type.Results == nil {
+					continue
+				}
+				rooted := false
+				inspectNoClosures(x.Body, func(n ast.Node) bool {
+					if r, ok := n.(*ast.ReturnStmt); ok {
+						for _, e := range r.Results {
+							if id := rootIdent(e); id != nil && vars[id.Name] {
+								rooted = true
+							}
+						}
+					}
+					return true
+				})
+				if rooted {
+					for _, r := range x.Type.Results.List {
+						out[name(r.Type)] = true
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+// recvType is the name of fd's receiver type (T for T or *T).
+func recvType(fd *ast.FuncDecl) string {
+	t := fd.Recv.List[0].Type
+	if s, ok := t.(*ast.StarExpr); ok {
+		t = s.X
+	}
+	if g, ok := t.(*ast.IndexExpr); ok {
+		t = g.X
+	}
+	if id, ok := t.(*ast.Ident); ok {
+		return id.Name
+	}
+	return ""
 }
 
 // realmOnly reports whether every non-scalar parameter of ft is a realm.

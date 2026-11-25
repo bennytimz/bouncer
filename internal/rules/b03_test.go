@@ -50,9 +50,18 @@ func Report(cur realm, f func(map[string]int) string) string { return f(m) }`, [
 func Each(f func([]string)) { f(nil) }`, []string{"B03 Each"}},
 		{"deferred call, one finding per callback", realm, `package x
 func Run(f func(any)) { defer f(nil); f(1) }`, []string{"B03 Run"}},
-		{"method on a realm type", realm, `package x
+		{"method on a realm type held in an exported var", realm, `package x
 type S struct{}
+var Shared = &S{}
 func (s *S) Visit(f func(*int)) { f(nil) }`, []string{"B03 S.Visit"}},
+		{"method on a type a getter leaks from state", realm, `package x
+type S struct{}
+var s = &S{}
+func Get() *S { return s }
+func (s *S) Visit(f func(*int)) { f(nil) }`, []string{"B03 S.Visit"}},
+		{"method on a type nobody outside can hold", realm, `package x
+type S struct{}
+func (s *S) Visit(f func(*int)) { f(nil) }`, nil},
 		{"imported type in signature is still suppliable by /p/", realm, `package x
 import "gno.land/p/nt/avl/v0"
 var t = avl.NewTree()

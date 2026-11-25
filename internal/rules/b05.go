@@ -31,6 +31,9 @@ import (
 //   - IsUser() on a realm value that passed through a field, parameter or
 //     another function is missed.
 //   - IsUser() without OriginSend() is not flagged: it is not a payment guard.
+//   - OriginSend() read only as len(unsafe.OriginSend()) or
+//     unsafe.OriginSend().IsZero() is not a payment read: it refuses
+//     attached coins, which a run script cannot turn into a credit.
 //   - A BankerTypeOriginSend banker is not treated as a payment read: its
 //     constructor already requires Previous().IsUserCall().
 type B05 struct{}
@@ -80,10 +83,22 @@ func (B05) Check(pkg *parse.Package) []Finding {
 			if !ok || fn.Body == nil {
 				continue
 			}
+			// A payment read uses the coins. len(OriginSend()) and
+			// OriginSend().IsZero() only check that none were sent (a
+			// refusal), which a run script cannot turn into a credit.
 			paysByOriginSend := false
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				if e, ok := n.(ast.Expr); ok && pkgCall(e, "OriginSend") {
-					paysByOriginSend = true
+				switch x := n.(type) {
+				case *ast.CallExpr:
+					if id, ok := x.Fun.(*ast.Ident); ok && id.Name == "len" && len(x.Args) == 1 && pkgCall(x.Args[0], "OriginSend") {
+						return false
+					}
+					if sel, ok := x.Fun.(*ast.SelectorExpr); ok && (sel.Sel.Name == "IsZero" || sel.Sel.Name == "IsEmpty") && pkgCall(sel.X, "OriginSend") {
+						return false
+					}
+					if pkgCall(x, "OriginSend") {
+						paysByOriginSend = true
+					}
 				}
 				return !paysByOriginSend
 			})

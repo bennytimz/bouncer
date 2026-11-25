@@ -246,6 +246,12 @@ Scanned all 328 packages in Gno's examples/: no findings outside the VM's
 deliberately vulnerable test realms. The scan, and the three false alarms it
 turned up and we fixed, are in [docs/verification.md](docs/verification.md).
 
+Mainnet census (2026-11-25): all 55 realms called on `gnoland-1` in the last
+30 days, 343 files: no findings. The first run flagged 8 findings in 5
+realms; we checked each by hand, all were false alarms, and the rules were
+fixed. Aggregate numbers and the three false-alarm shapes are in
+[docs/census.md](docs/census.md); no realm is named.
+
 ## Repository
 
 | Path | What |

@@ -1,0 +1,128 @@
+@import 'tailwindcss';
+@import '@fontsource/ibm-plex-sans/400.css';
+@import '@fontsource/ibm-plex-sans/500.css';
+@import '@fontsource/ibm-plex-sans/600.css';
+@import '@fontsource/jetbrains-mono/400.css';
+@import '@fontsource/jetbrains-mono/600.css';
+
+@font-face {
+  font-family: 'Departure Mono';
+  src: url('./assets/fonts/DepartureMono-Regular.woff2') format('woff2');
+  font-display: swap;
+}
+
+/* Colour rules: brass is the brand (links, focus, primary actions), never a
+   status. Red / orange / green appear only for verdicts and labels, and
+   always next to a word and a shape. */
+@theme {
+  --color-ink-950: #0e0d0b;
+  --color-ink-900: #17150f;
+  --color-ink-850: #1c1a13;
+  --color-ink-800: #221f17;
+  --color-ink-700: #2f2a20;
+  --color-ink-600: #403a2d;
+  --color-ink-500: #6b6353;
+  --color-fg: #ede7d9;
+  --color-fg-muted: #a39c8b;
+  --color-fg-faint: #7a7364;
+
+  --color-brass-300: #ecd29a;
+  --color-brass-400: #d9b262;
+  --color-brass-500: #c29a48;
+  --color-brass-600: #8f6f2f;
+
+  --color-red: #ff5d5d;
+  --color-red-tint: #2b1414;
+  --color-orange: #ff8f3f;
+  --color-orange-tint: #2b1c10;
+  --color-green: #46d18f;
+  --color-green-tint: #0f2419;
+
+  --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+  --font-pixel: 'Departure Mono', 'JetBrains Mono', ui-monospace, monospace;
+
+  --radius-card: 10px;
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@layer base {
+  html {
+    background: var(--color-ink-950);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    color-scheme: dark;
+  }
+  body {
+    min-height: 100dvh;
+  }
+  ::selection {
+    background: color-mix(in oklab, var(--color-brass-400) 35%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-brass-400);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  a {
+    color: inherit;
+  }
+  code,
+  kbd,
+  pre {
+    font-family: var(--font-mono);
+  }
+}
+
+@layer components {
+  .card {
+    background: var(--color-ink-900);
+    border: 1px solid var(--color-ink-700);
+    border-radius: var(--radius-card);
+  }
+  .link {
+    color: var(--color-brass-400);
+    text-decoration: underline;
+    text-decoration-color: color-mix(in oklab, var(--color-brass-400) 40%, transparent);
+    text-underline-offset: 3px;
+  }
+  .link:hover {
+    text-decoration-color: var(--color-brass-400);
+  }
+  .eyebrow {
+    font-family: var(--font-pixel);
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-brass-400);
+  }
+  /* 8-bit dashed divider */
+  .pixel-rule {
+    height: 4px;
+    background-image: linear-gradient(90deg, var(--color-ink-600) 50%, transparent 50%);
+    background-size: 8px 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Highlighted code lines (the vulnerable line, the fix). */
+.code-body .line.hl {
+  display: inline-block;
+  width: calc(100% + 2rem);
+  margin: 0 -1rem;
+  padding: 0 1rem;
+  background: color-mix(in oklab, var(--color-brass-400) 12%, transparent);
+  box-shadow: inset 2px 0 0 var(--color-brass-400);
+}

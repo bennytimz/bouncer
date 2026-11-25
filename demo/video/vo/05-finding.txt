@@ -1,0 +1,1 @@
+Every finding explains what it means, why it is dangerous, and how to fix it. The attacker's code and the ledger before and after are right there as evidence.

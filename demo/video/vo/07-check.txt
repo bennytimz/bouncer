@@ -1,0 +1,1 @@
+Now the part that matters to integrators. This lending desk only accepts vaults that pass Bouncer's Standard policy, checked on chain. Version one is refused, and the error says why. Version two is accepted.

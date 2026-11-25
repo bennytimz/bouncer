@@ -1,0 +1,1 @@
+The fix ships as version two. Packages on Gno can't be overwritten, so every attestation stays true for that exact code. Version two: no findings, one hundred out of a hundred, grade A, green. The version history shows the bug resolved.

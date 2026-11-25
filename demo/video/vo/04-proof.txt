@@ -1,0 +1,1 @@
+The scanner bot picks up the request. It finds the leak, then writes an attacker realm and runs it against this exact code. An honest user deposits one GNOT. The attacker copies that balance to its own address. The ledger changed: proven. Seventy-five out of a hundred, grade B. The grade looks fine, but the bug is proven, so the verdict is red.

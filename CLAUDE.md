@@ -427,13 +427,13 @@ bouncer scan ./realms/r/bouncer/v2   # self-scan, must be grade A
 One story: a vault goes from bug to fix. **Voice-over throughout, smooth female voice. No silent stretches.**
 
 1. Tavern noticeboard
-2. Vault v1 with a leaking getter
+2. Vault v1 with a leaking getter (`Ledger()`)
 3. Scan request from a gnoweb form
 4. Bot runs; the attacker realm proves the leak; Passport shows **75 / B / red** ("the grade looks fine, but the bug is proven")
-5. Finding with its fix
-6. v2 scanned: clean (no findings, grade A, green); history shows B01 resolved
-7. A lending realm's `Check()` rejects v1 and accepts v2
-8. Badge on the vault page; Bouncer's own Passport, grade A
-9. Training Grounds and census numbers
+5. Finding with its fix, attacker realm and before/after
+6. v2 scanned: no findings, **100 / A / green**; Versions shows B01 resolved
+7. The lending desk's `Check(vault, Standard())` refuses v1 and accepts v2
+8. Badge (on the lending desk: the vault realms render none); Bouncer's own Passport, **100 / A**
+9. Training Grounds and the census line (55 most active mainnet realms, every warning checked by hand, totals only)
 
-The full script with voice-over lines is in the spec doc.
+The script, voice-over lines (`demo/video/vo/`), shot list with URLs and the v3 recording notes are in `demo/video/script.md`; `demo/video/make-voice.sh` generates the audio with edge-tts. The spec doc's older script is superseded. DoraHacks text: `docs/submission.md`.

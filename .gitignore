@@ -49,3 +49,4 @@ keys/
 # Built CLI
 /bouncer
 census-private/
+demo/video/samples/

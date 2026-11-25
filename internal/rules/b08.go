@@ -20,8 +20,10 @@ import (
 // at a package-level variable:
 //   - assigned to it, or to a field or element of it;
 //   - appended to it, or put inside a composite literal that is;
-//   - passed as an argument to its Set, Put, Append, Push, Insert or Store
-//     method (for example an avl.Tree keyed by address).
+//   - passed as the last argument (the stored value) to its Set, Put,
+//     Append, Push, Insert or Store method (for example an avl.Tree). A
+//     realm in another position is taken to be an authentication argument,
+//     the usual Gno idiom (store.Set(0, cur, b)), and is not flagged.
 //
 // A realm value is a parameter of type realm, a local assigned from one,
 // X.Previous() of a realm value, or unsafe.PreviousRealm() /
@@ -95,11 +97,11 @@ func (B08) Check(pkg *parse.Package) []Finding {
 					if !ok || !storeMethods[sel.Sel.Name] || !stateRoot(sel.X) {
 						return true
 					}
-					for _, a := range x.Args {
-						if holdsRealm(a, isRealm) {
-							report(x.Pos(), "stores a realm value in package state ("+exprString(sel.X)+"."+sel.Sel.Name+")")
-							break
-						}
+					// Only the last argument is the stored value (Set(key,
+					// value), Append(value)); a realm elsewhere is an
+					// authentication argument, as in loci's Set(0, cur, b).
+					if n := len(x.Args); n > 0 && holdsRealm(x.Args[n-1], isRealm) {
+						report(x.Pos(), "stores a realm value in package state ("+exprString(sel.X)+"."+sel.Sel.Name+")")
 					}
 				}
 				return true

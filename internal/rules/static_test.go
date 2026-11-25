@@ -111,3 +111,54 @@ import "gno.land/p/nt/grc20/v0"
 var _ = grc20.NewToken`, nil},
 	})
 }
+
+// Regressions from scanning the gno repo's examples (docs/verification.md).
+func TestExamplesFalseAlarms(t *testing.T) {
+	t.Run("B01 caller-gated getter", func(t *testing.T) {
+		runStatic(t, rules.B01{}, []staticCase{
+			{"gov/dao GetInstance shape", `package x
+import "gno.land/p/nt/avl/v0"
+var t = avl.NewTree()
+func Get(_ int, rlm realm) *avl.Tree {
+	if !rlm.IsCurrent() { panic("stale") }
+	if rlm.PkgPath() != "gno.land/r/demo/loader" { panic("not allowed") }
+	return t
+}`, nil},
+			{"identity check without IsCurrent is still flagged", `package x
+import "gno.land/p/nt/avl/v0"
+var t = avl.NewTree()
+func Get(_ int, rlm realm) *avl.Tree {
+	if rlm.PkgPath() != "gno.land/r/demo/loader" { panic("not allowed") }
+	return t
+}`, []string{"B01 Get"}},
+			{"IsCurrent alone is still flagged", `package x
+import "gno.land/p/nt/avl/v0"
+var t = avl.NewTree()
+func Get(cur realm) *avl.Tree {
+	if !cur.IsCurrent() { panic("stale") }
+	return t
+}`, []string{"B01 Get"}},
+		})
+	})
+	t.Run("B03 realm-only callbacks", func(t *testing.T) {
+		runStatic(t, rules.B03{}, []staticCase{
+			{"hands back the caller's realm (tests ExecRlm)", `package x
+func ExecRlm(_ int, rlm realm, fn func(_ int, rlm realm)) { fn(0, rlm) }`, nil},
+			{"hands over its own cur (tests ExecSwitchRlm)", `package x
+func ExecSwitchRlm(cur realm, fn func(_ int, rlm realm)) { fn(0, cur) }`, []string{"B03 ExecSwitchRlm"}},
+		})
+	})
+	t.Run("B08 authentication argument", func(t *testing.T) {
+		runStatic(t, rules.B08{}, []staticCase{
+			{"loci Set(0, cur, b)", `package x
+type S struct{}
+func (S) Set(_ int, r realm, b []byte) {}
+var store S
+func Set(cur realm, b []byte) { store.Set(0, cur, b) }`, nil},
+			{"value position is still flagged", `package x
+import "gno.land/p/nt/avl/v0"
+var t = avl.NewTree()
+func Set(cur realm) { t.Set("k", cur.Previous()) }`, []string{"B08 Set"}},
+		})
+	})
+}

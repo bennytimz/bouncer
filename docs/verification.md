@@ -234,3 +234,24 @@ Both grounds are also scanned (one finding each: B01, B05) and PROVEN by `bounce
 | `lending.Integrate(vault/v2)` | OK; `Accepted()` lists it |
 | `Attest` `gno.land/p/nt/avl/v0` (clean) | OK; `Check(v2, Strict())` now **true**, v2 scores 100 |
 | `lending` Render on gnoweb | accepted table with live status, badge as `<img src="data:image/svg+xml;base64,…">`, Integrate form |
+
+## Scan of the gno repo's examples (2026-11-25)
+
+`bouncer scan` on every package in `examples/` of the onyx release (`fc79041f4`, what onyx-1 runs): **328 packages** (every directory with a `gnomod.toml`, `quarantined/` included), all rules (B01, B03, B04, B05, B08, B10), scan only. Every finding was checked by hand against the source.
+
+**First pass: 17 findings in 9 packages. Three were false alarms, all fixed, each with a regression test (`TestExamplesFalseAlarms`):**
+
+| Finding | Why it was wrong | Fix |
+| --- | --- | --- |
+| B01 `r/gov/dao/impl/v0` `GetInstance` (impl.gno:69) | The getter authenticates its caller: `rlm.IsCurrent()`, then panics unless `rlm.PkgPath()` is the loader realm. It hands the `*GovDAO` to one trusted realm on purpose. | B01 skips getters that check a realm parameter with `IsCurrent()` and panic unless its `PkgPath()`/`Address()` (or `Previous()`'s) matches. Both checks are required. |
+| B03 `r/tests/vm` `ExecRlm` (tests.gno:119) | Non-crossing; the callback's only reference parameter is a `realm`, and the realm handed over is the one its caller passed in, not this realm's capability. | A callback whose only reference is a `realm` is flagged only when the call passes the function's own crossing `cur`. |
+| B08 `quarantined/r/n2p5/loci` `Set` (loci.gno:25) | `store.Set(0, cur, b)` passes `cur` as an authentication argument; the realm value is not stored. | For Set-like methods, only the last argument (the stored value) counts. |
+
+**Second pass: 14 findings in 7 packages, all true matches, all in `r/tests/vm/*`.** That folder's README says these realms are "only useful for file realm tests"; they use the patterns on purpose:
+
+| Rule | Where | Notes |
+| --- | --- | --- |
+| B04 ×13 | `r/tests/vm` (tests.gno:37, :104), `crossrealm` (:154, :189, :190), `crossrealm_b` (`fooer.Foo`, :19), `crossrealm_e` (`TransferOwnership` :30, `TransferToken` :37), `curchain_b` (:43), `subhost` (:44, :45), `subtests` (:13, :25) | `unsafe.PreviousRealm()` inside functions taking `cur realm`. In `crossrealm_e` it decides authority (owner check, token transfer), which is what §5.8 warns about; elsewhere it prints or returns the realm for tests. |
+| B03 ×1 | `r/tests/vm` `ExecSwitchRlm` (tests.gno:130) | Passes this realm's own `cur` to a caller-supplied callback: a `/p/` function handed it runs with, and holds, the realm's authority (§3C). |
+
+No finding in any package outside the VM test realms. This measures false alarms only: there is no ground truth for what the examples *should* contain, so it says nothing about missed bugs.

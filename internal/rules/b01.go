@@ -35,6 +35,10 @@ import (
 //     it, deletes from it, or calls a known mutator method on a field of it.
 //
 // Known limits:
+//   - A getter that authenticates its caller first (a realm parameter
+//     checked with IsCurrent() and a panic unless its PkgPath() or
+//     Address() matches) is not flagged: it hands the pointer to one
+//     trusted realm on purpose (gov/dao's GetInstance for its loader).
 //   - No type checker. An unknown /p/ type is not flagged even if it has
 //     mutators. A local mutator detected only via another local method call
 //     is missed.
@@ -149,6 +153,9 @@ func B01Leaks(pkg *parse.Package) []B01Leak {
 			fn, ok := d.(*ast.FuncDecl)
 			if !ok || fn.Recv != nil || fn.Body == nil || !fn.Name.IsExported() || fn.Type.Results == nil {
 				continue
+			}
+			if callerGated(fn) {
+				continue // hands the pointer only to an authenticated caller
 			}
 			var results []ast.Expr
 			for _, r := range fn.Type.Results.List {
@@ -325,4 +332,78 @@ func writesReceiver(body *ast.BlockStmt, recv string) bool {
 		return !found
 	})
 	return found
+}
+
+// callerGated reports whether fn authenticates its caller before anything
+// else can happen: it has a realm parameter r, checks r.IsCurrent(), and
+// panics unless r's (or r.Previous()'s) PkgPath() or Address() equals
+// something, as gov/dao's GetInstance does for its loader realm. Such a
+// getter hands its pointer to one trusted caller on purpose.
+func callerGated(fn *ast.FuncDecl) bool {
+	realms := map[string]bool{}
+	for _, p := range fn.Type.Params.List {
+		if id, ok := p.Type.(*ast.Ident); ok && id.Name == "realm" {
+			for _, n := range p.Names {
+				realms[n.Name] = true
+			}
+		}
+	}
+	if len(realms) == 0 {
+		return false
+	}
+	// isIdentity matches r.PkgPath(), r.Address(), r.Previous().PkgPath()
+	// and r.Previous().Address() for a realm parameter r.
+	isIdentity := func(e ast.Expr) bool {
+		call, ok := e.(*ast.CallExpr)
+		if !ok || len(call.Args) != 0 {
+			return false
+		}
+		sel, ok := call.Fun.(*ast.SelectorExpr)
+		if !ok || (sel.Sel.Name != "PkgPath" && sel.Sel.Name != "Address") {
+			return false
+		}
+		x := sel.X
+		if prev, ok := x.(*ast.CallExpr); ok && len(prev.Args) == 0 {
+			if ps, ok := prev.Fun.(*ast.SelectorExpr); ok && ps.Sel.Name == "Previous" {
+				x = ps.X
+			}
+		}
+		id, ok := x.(*ast.Ident)
+		return ok && realms[id.Name]
+	}
+	panics := func(b *ast.BlockStmt) bool {
+		found := false
+		ast.Inspect(b, func(n ast.Node) bool {
+			if c, ok := n.(*ast.CallExpr); ok {
+				if id, ok := c.Fun.(*ast.Ident); ok && id.Name == "panic" {
+					found = true
+				}
+			}
+			return !found
+		})
+		return found
+	}
+	current, identity := false, false
+	for _, st := range fn.Body.List {
+		ifs, ok := st.(*ast.IfStmt)
+		if !ok || !panics(ifs.Body) {
+			continue
+		}
+		ast.Inspect(ifs.Cond, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.CallExpr:
+				if sel, ok := x.Fun.(*ast.SelectorExpr); ok && sel.Sel.Name == "IsCurrent" {
+					if id, ok := sel.X.(*ast.Ident); ok && realms[id.Name] {
+						current = true
+					}
+				}
+			case *ast.BinaryExpr:
+				if (x.Op == token.NEQ || x.Op == token.EQL) && (isIdentity(x.X) || isIdentity(x.Y)) {
+					identity = true
+				}
+			}
+			return true
+		})
+	}
+	return current && identity
 }

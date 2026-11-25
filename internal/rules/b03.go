@@ -38,6 +38,9 @@ import (
 //   - Interface parameters are not flagged: whether a method call on them
 //     runs under this realm depends on the implementing value's storage,
 //     which a syntax-level rule cannot see.
+//   - A callback whose only reference parameter is a realm is flagged only
+//     when the call hands it this function's own crossing cur. Handing back
+//     a realm value the caller passed in gives it nothing of this realm's.
 //   - A callback that only receives scalars (or nothing), such as func() or
 //     func(string) bool, is not flagged. It does run under this realm, but a
 //     /p/ function holds no reference to the realm's data and no realm value
@@ -135,6 +138,11 @@ func B03Sites(pkg *parse.Package) []B03Site {
 				if !ok {
 					return true
 				}
+				if realmOnly(types[id.Name]) && !passesOwnCur(fd, call) {
+					// The callback's only reference is a realm, and the
+					// realm handed over is not this function's own cur.
+					return true
+				}
 				seen[id.Name] = true // one finding per callback
 				out = append(out, B03Site{File: f, Func: fd, Param: id.Name, ParamIndex: i, Type: types[id.Name], Pos: call.Pos()})
 				return true
@@ -196,6 +204,32 @@ func handsReference(ft *ast.FuncType) bool {
 	for _, f := range ft.Params.List {
 		id, ok := f.Type.(*ast.Ident)
 		if !ok || !scalars[id.Name] {
+			return true
+		}
+	}
+	return false
+}
+
+// realmOnly reports whether every non-scalar parameter of ft is a realm.
+func realmOnly(ft *ast.FuncType) bool {
+	for _, f := range ft.Params.List {
+		id, ok := f.Type.(*ast.Ident)
+		if !ok || (!scalars[id.Name] && id.Name != "realm") {
+			return false
+		}
+	}
+	return true
+}
+
+// passesOwnCur reports whether call passes fd's own crossing cur (its
+// first parameter, of type realm) as an argument: this realm's authority.
+func passesOwnCur(fd *ast.FuncDecl, call *ast.CallExpr) bool {
+	if !isCrossing(fd.Type) || len(fd.Type.Params.List[0].Names) == 0 {
+		return false
+	}
+	cur := fd.Type.Params.List[0].Names[0].Name
+	for _, a := range call.Args {
+		if id, ok := a.(*ast.Ident); ok && id.Name == cur {
 			return true
 		}
 	}

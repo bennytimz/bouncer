@@ -23,7 +23,7 @@ inputs:
     default: "false"
   registry:
     description: Registry realm path, for deps.
-    default: gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v1
+    default: gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2
   rpc:
     description: Node RPC address, for deps.
     default: https://rpc.onyx.testnets.gno.land:443

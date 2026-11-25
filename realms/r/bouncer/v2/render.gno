@@ -15,6 +15,7 @@ import (
 //	"hunters"          link to the Training Grounds hunters board
 //	"wanted"           Wanted posters: every bug class
 //	"wanted/<rule>"    one bug class: the bug, the fix, where it was caught
+//	"census"           aggregate numbers from scanning a network's most active realms
 func Render(path string) string {
 	if pkgpath, ok := strings.CutPrefix(path, "realm/"); ok {
 		return renderPassport(pkgpath)
@@ -27,6 +28,9 @@ func Render(path string) string {
 	}
 	if rule, ok := strings.CutPrefix(path, "wanted/"); ok {
 		return renderWanted(rule)
+	}
+	if path == "census" {
+		return renderCensus()
 	}
 	if path == "hunters" {
 		return "# Hunters\n\nThe hunters board lives with the Training Grounds, which this registry does not import: " +
@@ -87,6 +91,10 @@ func renderNoticeboard() string {
 	}
 
 	b.WriteString("## Wanted\n\nThe bug classes Bouncer hunts, with the fix for each: [Wanted posters](" + webPath() + ":wanted).\n\n")
+	if hasCensus {
+		b.WriteString("## Census\n\nBouncer scanned the " + strconv.Itoa(census.Ranked) + " most active realms on " + sanitize.InlineCode(census.Network) + ": " +
+			strconv.Itoa(census.CriticalOrHigh) + " have a Critical or High finding. [Aggregate numbers](" + webPath() + ":census), no names.\n\n")
+	}
 	b.WriteString("## Training Grounds\n\nPractice targets with a real bug each. Break one, claim it, and land on the [hunters board](" + groundsWebPath() + ").\n\n")
 	b.WriteString("## Request a scan\n\nOne open request per address. The scanner bot picks it up, scans and proves, then posts the result.\n\n")
 	b.WriteString("<gno-form exec=\"RequestScan\">\n<gno-input name=\"pkgpath\" placeholder=\"gno.land/r/<address>/myrealm\" />\n</gno-form>\n\n")

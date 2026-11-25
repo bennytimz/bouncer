@@ -25,6 +25,7 @@ commands:
   prove [flags] <dir>              scan, then run generated exploits for each finding
   gate [flags] <dir>...            pass or fail packages against a policy (for CI)
   bot <prepare|submit|once>        the scanner bot: serve open scan requests
+  census [flags]                   scan the most active realms; aggregate numbers only
 `
 
 func main() {
@@ -45,6 +46,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return gateCmd(args[1:], stdout, stderr)
 	case "bot":
 		return botCmd(args[1:], stdout, stderr)
+	case "census":
+		return censusCmd(args[1:], stdout, stderr)
 	case "-h", "-help", "--help", "help":
 		fmt.Fprint(stdout, usage)
 		return 0

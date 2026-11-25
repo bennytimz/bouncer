@@ -11,7 +11,7 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 
 ---
 
-## Status (keep this current; last updated 2026-11-25 01:33 UTC)
+## Status (keep this current; last updated 2026-11-25 03:00 UTC)
 
 ### Done (all on `main`)
 - **Scanner** (`bouncer scan`): loader, B01 and B05, corpus check against `expected.json`, self-scan test.
@@ -48,7 +48,7 @@ All passed the approver and are live (checked with `vm/qrender` / `vm/qeval`). S
 | `gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v2` | **live** (passed 16:59Z) |
 
 Training Grounds (`bouncer/grounds`, `/b01`, `/b05`): submitted by Benny 2026-11-25, **inert** (waiting for the approver) at 01:40 UTC.
-Next registry deploy: **`bouncer/v2`** (policies + dependency trust, code at `2dabb23`): submitted by Benny 2026-11-25 (tx `1v1/g4YE…`), waiting for the approver. **Not resubmitted**: the full flow is tested on it as-is. Wanted posters, B04/B08/B10 guidance and everything newer ship in the final registry deploy, **`bouncer/v3` on Dec 12**. v2 accepts B04/B08/B10 findings (rule IDs are checked by form only; `docs/registry-v2.md`).
+Registry deploy: **`bouncer/v2`** (policies + dependency trust, code at `2dabb23`): submitted by Benny 2026-11-25 (tx `1v1/g4YE…`), waiting for the approver. **Not resubmitted**: the full flow is tested on it as-is. Wanted posters, B04/B08/B10 guidance and everything newer ship in the final registry deploy, **`bouncer/v3` on Dec 12**. v2 accepts B04/B08/B10 findings (rule IDs are checked by form only; `docs/registry-v2.md`).
 
 ### Bot
 - Address: `g1ed4syrr7g54yks8lv36ayluwt56c4ds6rv59m6` (key `bouncer-bot`, Benny's keybase), 100 GNOT on testnet.
@@ -81,9 +81,16 @@ Next registry deploy: **`bouncer/v2`** (policies + dependency trust, code at `2d
 - Week-1 checks still open: scheduled Action speed, name availability.
 - The repo is private, so report links and Actions minutes are limited until it goes public.
 
-### Next features (in order)
-1. Deploy `bouncer/v2` and run the runbook (`docs/registry-v2.md`).
-2. Demo video and DoraHacks description (README links must work: repo public, v2 and lending live).
+### Next steps
+**Benny (when `bouncer/v2` passes the approver):** `bash scripts/add-attester.sh g1ed4syrr7g54yks8lv36ayluwt56c4ds6rv59m6`, then the 3 scan requests on the v2 Noticeboard: vault/v2, vault/v1, `bouncer/v2` itself (Claude runs the bot after each; runbook `docs/registry-v2.md`).
+
+**Claude's queue (from 2026-11-25):**
+1. ✅ v2 rule-ID check: the live v2 (code at `2dabb23`) accepts B04/B08/B10 findings; no bot filter needed (`docs/registry-v2.md`).
+2. ✅ README line on the 328-package examples scan.
+3. ✅ Security review (`docs/security-review.md`, `d0fc610`). **Open decision for Benny:** anyone can make `Strict()` fail with a free dispute (options in the doc).
+4. ⏳ Mainnet census: `bouncer census` (`internal/census`, `cmd/bouncer/census.go`), realm `PublishCensus` + `:census` page + Noticeboard line (ships in v3), `scripts/publish-census.sh`. Code and tests committed. **First run done (2026-11-25):** only 54 mainnet realms had any successful call in the 30 days, so all 54 were scanned (342 files). 5 realms flagged, all orange "review", none PROVEN: B03 in 4 realms (7 findings), B05 in 1; mean score 97.8. **Unchecked:** these may be false alarms, and NOT REPRODUCED isn't explained yet. Per-realm results in `census-private/results.json` (gitignored, names realms: never commit or publish). Next: check each finding by hand (fix the rules if they're false alarms), rerun, then write `docs/census.md` (aggregate only) and a README line.
+5. Page polish for the demo (Noticeboard, Passport, Wanted). Started: rendered the pages with real vault/v1 proof details; no changes yet. Seen so far: the Noticeboard shows avl/v0 next to the demo vaults under "Recent Passports".
+Then: demo video and DoraHacks description (README links must work: repo public, v2 and lending live).
 
 ---
 

@@ -35,6 +35,7 @@ func reset() {
 	openDisputes = avl.NewTree()
 	openByFiler = avl.NewTree()
 	recent = nil
+	census, hasCensus = Census{}, false
 	totalFindings, totalProven = 0, 0
 }
 

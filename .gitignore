@@ -48,3 +48,4 @@ keys/
 
 # Built CLI
 /bouncer
+census-private/

@@ -134,3 +134,8 @@ export function useDepStatuses(paths: string[]) {
 export function useCheck(pkgpath: string, policy: reg.PolicyName) {
   return useQuery({ queryKey: ['check', config.registry, pkgpath, policy], queryFn: ({ signal }) => reg.check(pkgpath, policy, signal) })
 }
+
+// A rule's guidance, written once per rule in the registry.
+export function useGuidance(rule: string) {
+  return useQuery({ queryKey: ['guidance', config.registry, rule], queryFn: ({ signal }) => reg.ruleGuidance(rule, signal), staleTime: Infinity })
+}

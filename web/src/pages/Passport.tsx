@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { fmtDate } from '../lib/format'
+import { useGuidance } from '../lib/queries'
 import { useState } from 'react'
 import { Link, useParams } from 'wouter'
 import { Code } from '../components/Code'
@@ -265,9 +266,6 @@ function ScoreBreakdown({ a }: { a: reg.Attestation }) {
   )
 }
 
-function useGuidance(rule: string) {
-  return useQuery({ queryKey: ['guidance', config.registry, rule], queryFn: ({ signal }) => reg.ruleGuidance(rule, signal), staleTime: Infinity })
-}
 
 function Findings({ a }: { a: reg.Attestation }) {
   return (

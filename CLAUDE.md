@@ -11,7 +11,7 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 
 ---
 
-## Status (keep this current; last updated 2026-11-25 evening)
+## Status (keep this current; last updated 2026-11-26)
 
 ### Done (all on `main`)
 - **Scanner** (`bouncer scan`): loader, B01 and B05, corpus check against `expected.json`, self-scan test.
@@ -35,6 +35,14 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 - **Lending demo realm** (`demo/lending/v1`): owner-only `Integrate(vault)` behind `bouncer.Check(vault, bouncer.Standard())`, refusal names the live score and verdict; Render re-checks accepted vaults. Refusal paths in `gno test`; the full accept/refuse flow and `Strict()` flipping once avl is attested verified on gnodev (`docs/verification.md`). Gated in CI. Deploys after `bouncer/v2` is live (`deploy-testnet.sh` skips it until then).
 - **Core packages attested from real scans:** `bouncer bot prepare -deps-of <roots>` (bot workflow input `dependencies`) walks the roots' on-chain import trees and attests every dependency like a request (roots excluded, unchanged ones skipped). Dry run on testnet: badge/v0, avl, cford32, markdown/sanitize, seqid, all clean. Most rules target realms, so for a `/p/` package "Verified" mostly means no B01 finding.
 - **Dependency trust** (registry API 2, in `bouncer/v2`): the bot walks the on-chain import tree and sends `d,`/`i,` entries; the realm computes Verified / At risk / Unverified live from its own attestations, so scores, badges and `Check()` follow later attestations; the Passport lists the tree as a table (spec asks for an inline SVG: not yet). The bot detects `APIVersion()`; on `bouncer/v1` it still sends 0/0/0.
+
+- **Web app** (`web/`, live at https://bouncer-scan.vercel.app, Vercel project `bouncer-scan`, deployed as prebuilt `dist/` only: `cd web && npm run build && npx vercel deploy dist --prod --yes --project bouncer-scan`). Vite + Preact (React API via `preact/compat`) + wouter + Tailwind v4 + react-query; reads the live registry over the onyx RPC + indexer; `src/config.ts` holds registry/RPC/network (switch to v3 = change `registry` and `disputeOption: 'WithDisputed'`). `npm run build` first runs `scripts/snapshot.ts` (registry snapshot + README corpus table into `src/snapshot/`, gitignored). Details in `web/README.md`.
+  - **M0 done**, **M1 done** (Landing with live stats, hero Passport cards and the vault story; Explorer; Passport). Lighthouse mobile median 94 on Landing and Passport, desktop 100/99, CLS 0, a11y 100 (`web/scripts/lighthouse.sh`, median of 3; this machine is noisy).
+  - **M2 done**: Request (path check + on-chain existence, Adena `RequestScan`, gnokey/gnoweb fallbacks, queue, live tracker `/request/:id`), Wanted gallery + posters, Integrate (live policy builder, badge maker, CI, agents).
+  - **M3 in progress**: Methodology done (calculator, corpus table, validation, limits); Training Grounds done (shows "not live yet" until approved; Hunters parsing untested against real output until the grounds are live). **Left in M3:** Census page (aggregate charts; use the dataviz skill), About page (not-affiliated note), interactive dependency tree, OG images (`/og/default.png` referenced in `index.html` but missing).
+  - **Not deployed yet:** Methodology and Grounds are committed (`aa66a17`) but the live site is at the Integrate deploy. Redeploy with the command above.
+  - Tests: `npm test` (vitest, 19) and `npx playwright test` (44 e2e, desktop + mobile, fail on any console error; Adena is stubbed, nothing is signed).
+  - **Then:** registry freeze → `realms/r/bouncer/v3` (frontend needs: dispute deposit flow, Guidance Severity/Vulnerable, LatestCensus; optional: request records its attestation ID, dep parent for a real tree, ClaimRequests for a "scanning" stage) → v3 deploy (Benny) → re-attest vault/v1, vault/v2, bouncer/v3, lending/v2 against v3, publish census → switch web config + bot → M4 polish (README/submission live URLs done for the web app) → demo video (Claude owns it; `demo/video/`).
 
 ### Testnet (onyx-1) package states at 22:56 UTC (2026-11-24)
 All passed the approver and are live (checked with `vm/qrender` / `vm/qeval`). Status page: https://gpas.onyx.testnets.gno.land/?path=<pkgpath>.
@@ -91,7 +99,9 @@ Registry deploy: **`bouncer/v2`** (policies + dependency trust, code at `2dabb23
 3. ✅ Security review (`docs/security-review.md`, `d0fc610`). Dispute griefing fixed by the dispute redesign (below).
 4. ✅ Mainnet census (`bouncer census`, `PublishCensus` + `:census` in v3, `scripts/publish-census.sh`). First run flagged 8 findings in 5 realms; **all 8 checked by hand: false alarms**, so no author notes. Rules fixed (`0abed03`): B05 ignores `OriginSend()` read only as `len(...)`/`.IsZero()`/`.IsEmpty()` (coin refusal); B03 flags a method only if an exported var holds its type or an exported func returns it from a package var, and ignores callback calls inside function literals. Examples scan unchanged (14). Rerun: 55 active realms, 343 files, **no findings**, mean 100.0. `docs/census.md` (aggregate + the three false-alarm shapes, no names) and a README line. Per-realm results stay in `census-private/` (gitignored). Publish on-chain with `publish-census.sh` after v3 is live.
 5. ✅ Page polish (v3): Recent Passports lists only packages attested for a request (dependency-only attestations like avl/v0 keep a Passport but stay off the list); Passport opens with a verdict alert (red: what was PROVEN, "do not integrate", link to a newer clean `/vN`; green: "fixed since vN: B01 was PROVEN there and is gone here"); attacker source folded in a collapsed alert; Noticeboard "How it works" line; Wanted posters show bug and fix side by side, danger and fix in alerts. Checked through gnoweb's own Markdown renderer (onyx source): alerts, folding and columns all render.
-Then: demo video and DoraHacks description (README links must work: repo public, v2 and lending live).
+6. Web app (`web/`, see Done): M0-M2 done, M3 half done. Next: Census page, About page, dependency tree, OG images, redeploy; then the v3 registry freeze and deploy, M4 polish, the demo video.
+
+**Waiting on Benny:** nothing blocks the web work. The Training Grounds and `lending/v1` are still not on chain (checked 2026-11-26: "package not found"), waiting on the testnet approver; the site shows them as "not live yet". The v3 deploy needs Benny once Claude has the v3 code ready. The repo stays private until Benny flips it on Dec 16; the bot stays on manual runs.
 
 ---
 

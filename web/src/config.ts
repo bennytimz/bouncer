@@ -16,6 +16,10 @@ export const config = {
   lending: `gno.land/r/${NS}/lending/v1`,
   bot: 'g1ed4syrr7g54yks8lv36ayluwt56c4ds6rv59m6',
 
+  // Name of the policy option that tolerates disputes: bouncer/v2 has
+  // WithOpenDisputes; v3 renames it WithDisputed.
+  disputeOption: 'WithOpenDisputes',
+
   // The demo story: a vault with a proven bug, and its fix.
   demo: {
     vulnerable: `gno.land/r/${NS}/vault/v1`,

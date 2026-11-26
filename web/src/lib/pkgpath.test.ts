@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pathProblem } from '../pages/Request'
+import { pathProblem } from './pkgpath'
 
 // Mirrors validPkgPath in realms/r/bouncer/v2/bouncer.gno.
 describe('pathProblem', () => {

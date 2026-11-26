@@ -252,3 +252,9 @@ export async function renderPage(path: string, signal?: AbortSignal): Promise<st
 
 // The rules Bouncer runs, in poster order.
 export const RULES = ['B01', 'B03', 'B04', 'B05', 'B08', 'B10'] as const
+
+// Score is the latest attestation's score, or null if there is none.
+export async function score(pkgpath: string, signal?: AbortSignal): Promise<number | null> {
+  const [n, ok] = await qeval(R(), `Score(${goString(pkgpath)})`, signal)
+  return ok?.value === true ? num(n.value) : null
+}

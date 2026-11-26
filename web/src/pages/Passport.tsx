@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { fmtDate } from '../lib/format'
 import { useGuidance } from '../lib/queries'
+import { parseBadge } from '../lib/badge'
 import { useState } from 'react'
 import { Link, useParams } from 'wouter'
 import { Code } from '../components/Code'
@@ -689,10 +690,7 @@ function Disputes({ data }: { data: { disputes: reg.Dispute[]; replies: reg.Repl
   )
 }
 
-export function parseBadge(md: string): { alt: string; src: string } | null {
-  const m = /!\[([^\]]*)\]\((data:image\/svg\+xml;base64,[A-Za-z0-9+/=]+)\)/.exec(md)
-  return m ? { alt: m[1], src: m[2] } : null
-}
+export { parseBadge }
 
 function BadgeSection({ pkgpath }: { pkgpath: string }) {
   const q = useQuery({ queryKey: ['badge', config.registry, pkgpath], queryFn: ({ signal }) => reg.badge(pkgpath, signal) })

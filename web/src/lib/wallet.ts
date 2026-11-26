@@ -80,12 +80,12 @@ export async function connect(): Promise<string> {
 
 // call sends one MsgCall and returns the tx hash in hex. The transaction
 // may still fail on-chain; the caller confirms through the registry.
-export async function call(caller: string, func: string, args: string[], send = ''): Promise<string> {
+export async function call(caller: string, func: string, args: string[], send = '', pkg: string = config.registry): Promise<string> {
   const w = adena()
   if (!w) throw new WalletError('NOT_INSTALLED', 'Adena is not installed in this browser.')
   const r = ok(
     await w.DoContract({
-      messages: [{ type: '/vm.m_call', value: { caller, send, pkg_path: config.registry, func, args } }],
+      messages: [{ type: '/vm.m_call', value: { caller, send, pkg_path: pkg, func, args } }],
       memo: '',
     }),
   )
@@ -96,6 +96,6 @@ export async function call(caller: string, func: string, args: string[], send = 
 // out the realm's reason when it is there.
 export function realmReason(e: unknown): string | null {
   const m = e instanceof Error ? e.message : String(e)
-  for (const k of ['you already have an open scan request', 'invalid package path', 'no open scan request']) if (m.includes(k)) return k
+  for (const k of ['you already have an open scan request', 'invalid package path', 'no open scan request', 'already on the hunters board', 'not broken for your address']) if (m.includes(k)) return k
   return null
 }

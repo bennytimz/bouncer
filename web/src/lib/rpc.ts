@@ -2,8 +2,8 @@ import { config } from '../config'
 import { parseResults, type Typed } from './gnovalue'
 
 export class ChainError extends Error {
-  kind: 'network' | 'query'
-  constructor(message: string, kind: 'network' | 'query') {
+  kind: 'network' | 'query' | 'missing'
+  constructor(message: string, kind: 'network' | 'query' | 'missing') {
     super(message)
     this.kind = kind
   }
@@ -45,7 +45,12 @@ export async function abciQuery(path: string, data: string, signal?: AbortSignal
   if (body.error) throw new ChainError(String(body.error.data ?? body.error.message), 'query')
   const r = body.result?.response?.ResponseBase
   if (!r) throw new ChainError('Unexpected RPC response.', 'network')
-  if (r.Error) throw new ChainError(String(r.Log || r.Error?.value || 'query failed'), 'query')
+  if (r.Error) {
+    const msg = String(r.Log || r.Error?.value || 'query failed')
+    // A package that isn't on chain (yet): pages show this as a state.
+    if (/InvalidPkgPathError|package not found/.test(msg)) throw new ChainError('Not deployed on ' + config.chainId + '.', 'missing')
+    throw new ChainError(msg, 'query')
+  }
   return r.Data ? b64decode(r.Data) : ''
 }
 

@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { fmtDate } from '../lib/format'
+import { DISCLAIMER } from '../lib/score'
 import { useGuidance } from '../lib/queries'
 import { parseBadge } from '../lib/badge'
 import { useState } from 'react'
@@ -27,7 +28,7 @@ import { useAttestTxs, useDepStatuses, usePassport, useReport } from '../lib/que
 import * as reg from '../lib/registry'
 import { DEDUCTIONS, deduction, VERDICT_TEXT } from '../lib/score'
 
-export const DISCLAIMER = 'A high score means Bouncer found no issues with its current rules. It is not a guarantee of safety.'
+export { DISCLAIMER }
 
 export { fmtDate }
 

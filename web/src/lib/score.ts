@@ -85,3 +85,6 @@ export const VERDICT_SHORT: Record<Verdict, string> = {
 export function asVerdict(v: string): Verdict {
   return v === 'not-recommended' || v === 'review' ? v : 'clear'
 }
+
+// Shown wherever a score is.
+export const DISCLAIMER = 'A high score means Bouncer found no issues with its current rules. It is not a guarantee of safety.'

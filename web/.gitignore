@@ -27,3 +27,4 @@ test-results/
 playwright-report/
 .vercel/
 src/snapshot/data.json
+src/snapshot/facts.json

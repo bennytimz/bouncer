@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { Link, useLocation } from 'wouter'
 import { config } from '../config'
 import { status } from '../lib/rpc'
 import { PixelMark } from './PixelMark'
@@ -28,11 +28,10 @@ function ChainStatus() {
 
 function Header() {
   const [open, setOpen] = useState(false)
-  const loc = useLocation()
-  useEffect(() => setOpen(false), [loc.pathname])
+  const [loc] = useLocation()
+  useEffect(() => setOpen(false), [loc])
 
-  const navCls = ({ isActive }: { isActive: boolean }) =>
-    `rounded-md px-3 py-2 text-sm transition-colors ${isActive ? 'text-fg' : 'text-fg-muted hover:text-fg'}`
+  const navCls = (isActive: boolean) => `rounded-md px-3 py-2 text-sm transition-colors ${isActive ? 'text-fg' : 'text-fg-muted hover:text-fg'}`
 
   return (
     <header className="sticky top-0 z-40 border-b border-ink-700/80 bg-ink-950/85 backdrop-blur-md">
@@ -43,9 +42,9 @@ function Header() {
         </Link>
         <nav aria-label="Main" className="ml-4 hidden items-center md:flex">
           {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} className={navCls}>
+            <Link key={n.to} to={n.to} className={navCls} aria-current={loc.startsWith(n.to) ? 'page' : undefined}>
               {n.label}
-            </NavLink>
+            </Link>
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-4">
@@ -77,9 +76,9 @@ function Header() {
       {open && (
         <nav id="mobile-nav" aria-label="Main" className="border-t border-ink-700 px-4 pb-4 md:hidden">
           {NAV.map((n) => (
-            <NavLink key={n.to} to={n.to} className={({ isActive }) => `block border-b border-ink-800 py-3 ${isActive ? 'text-fg' : 'text-fg-muted'}`}>
+            <Link key={n.to} to={n.to} className={(isActive: boolean) => `block border-b border-ink-800 py-3 ${isActive ? 'text-fg' : 'text-fg-muted'}`}>
               {n.label}
-            </NavLink>
+            </Link>
           ))}
           <Link to="/request" className="mt-4 block rounded-md bg-brass-400 px-4 py-2.5 text-center font-medium text-ink-950">
             Request a scan
@@ -160,19 +159,19 @@ function FooterCol({ title, links }: { title: string; links: [string, string][] 
   )
 }
 
-export function Layout() {
-  const loc = useLocation()
+export function Layout({ children }: { children: React.ReactNode }) {
+  const [loc] = useLocation()
   useEffect(() => {
-    if (!loc.hash) window.scrollTo(0, 0)
-  }, [loc.pathname, loc.hash])
+    if (!window.location.hash) window.scrollTo(0, 0)
+  }, [loc])
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:bg-brass-400 focus:px-3 focus:py-2 focus:text-ink-950">
         Skip to content
       </a>
       <Header />
-      <main id="main" className="flex-1">
-        <Outlet />
+      <main id="main" className="min-h-dvh flex-1">
+        {children}
       </main>
       <Footer />
     </div>

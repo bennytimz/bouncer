@@ -49,7 +49,7 @@ export function ScoreDial({ score, grade, verdict, size = 168 }: { score: number
         <text x="84" y="90" textAnchor="middle" fill="#ede7d9" fontFamily="Departure Mono, monospace" fontSize="44">
           {shown}
         </text>
-        <text x="84" y="116" textAnchor="middle" fill="#7a7364" fontFamily="JetBrains Mono, monospace" fontSize="11">
+        <text x="84" y="116" textAnchor="middle" fill="#958e7c" fontFamily="JetBrains Mono, monospace" fontSize="11">
           / 100
         </text>
       </svg>

@@ -1,11 +1,11 @@
 import { useMemo } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'wouter'
 import { Page } from '../components/Layout'
 import { EmptyState, ErrorState, LabelChip, PageHeader, Skeleton, VERDICT_STYLE, VerdictPill, shortPath } from '../components/ui'
 import { config } from '../config'
 import { usePackages, type PackageRow } from '../lib/queries'
 import { VERDICT_SHORT, type Verdict } from '../lib/score'
-import { fmtDate } from './Passport'
+import { fmtDate } from '../lib/format'
 
 const VERDICTS: Verdict[] = ['not-recommended', 'review', 'clear']
 const GRADES = ['A', 'B', 'C', 'D', 'F']

@@ -68,7 +68,6 @@ export interface PassportData {
   versions: { path: string; latest: reg.Attestation | null }[]
   disputes: reg.Dispute[]
   replies: reg.Reply[]
-  txs: Map<number, string> // attestation height -> tx hash (hex)
 }
 
 export async function fetchPassport(pkgpath: string, signal?: AbortSignal): Promise<PassportData | null> {
@@ -85,7 +84,7 @@ export async function fetchPassport(pkgpath: string, signal?: AbortSignal): Prom
       latest: path === pkgpath ? history[history.length - 1] : await reg.latest(path, signal),
     })),
   )
-  return { history, versions, disputes, replies, txs: new Map() }
+  return { history, versions, disputes, replies }
 }
 
 export function usePassport(pkgpath: string) {

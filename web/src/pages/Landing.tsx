@@ -1,8 +1,11 @@
-import { Link } from 'react-router'
-import { LabelChip } from '../components/ui'
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'wouter'
+import { LabelChip, VERDICT_STYLE, VerdictIcon, shortPath } from '../components/ui'
 import { VaultStory } from '../components/VaultStory'
 import { config } from '../config'
 import { statsOf, usePackages } from '../lib/queries'
+import * as reg from '../lib/registry'
+import { VERDICT_TEXT } from '../lib/score'
 
 export default function Landing() {
   return (
@@ -23,7 +26,8 @@ function Hero() {
     <section className="relative overflow-hidden border-b border-ink-700">
       <div aria-hidden className="hero-glow absolute inset-0" />
       <div aria-hidden className="pixel-grid absolute inset-0" />
-      <div className="relative mx-auto max-w-7xl px-4 pb-20 pt-16 sm:px-6 sm:pt-24 lg:pb-28">
+      <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 pb-20 pt-16 sm:px-6 sm:pt-24 lg:grid-cols-[1.25fr_1fr] lg:pb-28">
+        <div>
         <p className="eyebrow">Security checks for Gno.land realms · live on {config.chainId}</p>
         <h1 className="mt-6 max-w-4xl font-pixel text-[44px] leading-[1.02] tracking-tight text-fg sm:text-7xl lg:text-[88px]">
           No exploit,
@@ -45,8 +49,48 @@ function Hero() {
             See a proven bug →
           </Link>
         </div>
+        </div>
+        <HeroCards />
       </div>
     </section>
+  )
+}
+
+// Two live Passports, stacked: the proven bug in front, its fix behind.
+function HeroCards() {
+  const v1 = useQuery({ queryKey: ['latest', config.registry, config.demo.vulnerable], queryFn: ({ signal }) => reg.latest(config.demo.vulnerable, signal) })
+  const v2 = useQuery({ queryKey: ['latest', config.registry, config.demo.fixed], queryFn: ({ signal }) => reg.latest(config.demo.fixed, signal) })
+  if (!v1.data || !v2.data) return <div aria-hidden className="hidden h-[25rem] lg:block" />
+  return (
+    <div className="relative hidden h-[25rem] lg:block" aria-label="Live Passports of the demo vault">
+      <HeroCard a={v2.data} className="right-0 top-0 rotate-[3deg] opacity-80" />
+      <HeroCard a={v1.data} className="left-0 top-[9.5rem] -rotate-[2deg] shadow-2xl shadow-black/60" stamp />
+    </div>
+  )
+}
+
+function HeroCard({ a, className, stamp }: { a: reg.Attestation; className: string; stamp?: boolean }) {
+  const s = VERDICT_STYLE[a.verdict]
+  const f = a.findings[0]
+  return (
+    <Link to={`/p/${a.pkgPath}`} className={`card absolute block w-[360px] p-5 transition-transform hover:-translate-y-1 ${className}`}>
+      <div className="flex items-center justify-between">
+        <span className="eyebrow !text-fg-faint">Passport</span>
+        <span className="font-mono text-[11px] text-fg-faint">#{a.id}</span>
+      </div>
+      <div className="mt-2 truncate font-mono text-sm text-fg">{shortPath(a.pkgPath)}</div>
+      <div className="mt-4 flex items-baseline gap-3">
+        <span className={`font-pixel text-6xl ${s.fg}`}>{a.score}</span>
+        <span className="font-pixel text-3xl text-fg">{a.grade}</span>
+      </div>
+      <div className={`mt-3 flex items-center gap-2 text-sm ${s.fg}`}>
+        <VerdictIcon verdict={a.verdict} /> {VERDICT_TEXT[a.verdict]}
+      </div>
+      <div className="mt-4 border-t border-ink-700 pt-3 font-mono text-xs text-fg-muted">
+        {f ? `${f.rule} · ${f.file}:${f.line} in ${f.func}()` : 'no findings · B01 resolved'}
+      </div>
+      {stamp && f?.label === 'PROVEN' && <span className="stamp stamp-in absolute right-6 top-[6.5rem] text-lg">PROVEN</span>}
+    </Link>
   )
 }
 
@@ -88,7 +132,7 @@ function SectionHead({ eyebrow, title, children }: { eyebrow: string; title: str
 
 function Story() {
   return (
-    <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
+    <section className="defer mx-auto max-w-7xl px-4 py-24 sm:px-6">
       <SectionHead eyebrow="One vault, start to finish" title="From proven theft to a clean bill.">
         This is the real attestation of a demo vault on {config.chainId}, read live from the registry: the bug, the exploit Bouncer ran, the verdict, the fix, and the check
         another realm makes before it trusts the vault.
@@ -102,7 +146,7 @@ function Story() {
 
 function Evidence() {
   return (
-    <section className="border-y border-ink-700 bg-ink-900/40">
+    <section className="defer border-y border-ink-700 bg-ink-900/40">
       <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
         <SectionHead eyebrow="Evidence, not opinion" title="Three labels. One promise.">
           Static analysis guesses. Bouncer separates what it guessed from what it proved, and says which is which, every time.
@@ -160,7 +204,7 @@ const WHY = [
 
 function WhyGno() {
   return (
-    <section className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
+    <section className="defer mx-auto max-w-7xl px-4 py-24 sm:px-6">
       <SectionHead eyebrow="Why it only works here" title="Built on what makes Gno different." />
       <div className="mt-10 grid gap-px overflow-hidden rounded-[10px] border border-ink-700 bg-ink-700 sm:grid-cols-2">
         {WHY.map((w, i) => (
@@ -186,7 +230,7 @@ const JOURNEY = [
 
 function Journey() {
   return (
-    <section className="border-t border-ink-700">
+    <section className="defer border-t border-ink-700">
       <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
         <SectionHead eyebrow="How it works" title="Six steps, all on-chain but one." >
           Only the scanning runs off-chain, in a public GitHub Action. Everything a realm relies on lives in the registry.
@@ -209,7 +253,7 @@ function Journey() {
 
 function Cta() {
   return (
-    <section className="mx-auto max-w-7xl px-4 sm:px-6">
+    <section className="defer mx-auto max-w-7xl px-4 sm:px-6">
       <div className="card relative overflow-hidden p-10 sm:p-14">
         <div aria-hidden className="hero-glow absolute inset-0 opacity-70" />
         <div className="relative grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">

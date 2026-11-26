@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router'
+import { Link } from 'wouter'
 import { config } from '../config'
 import { evidenceDiff } from '../lib/diff'
 import { useCheck } from '../lib/queries'
@@ -47,7 +47,8 @@ export function VaultStory() {
 
   return (
     <div ref={box} className="card relative overflow-hidden" onMouseEnter={() => setPlaying(false)} onFocus={() => setPlaying(false)}>
-      <div role="tablist" aria-label="The vault story" className="flex overflow-x-auto border-b border-ink-700">
+      <div className="flex border-b border-ink-700">
+      <div role="tablist" aria-label="The vault story" className="flex min-w-0 flex-1 overflow-x-auto">
         {STEPS.map((s, i) => (
           <button
             key={s.key}
@@ -73,10 +74,12 @@ export function VaultStory() {
             )}
           </button>
         ))}
+
+      </div>
         <button
           type="button"
           onClick={() => setPlaying((p) => !p)}
-          className="ml-auto shrink-0 px-4 text-xs text-fg-faint hover:text-fg"
+          className="shrink-0 border-l border-ink-700 px-4 text-xs text-fg-faint hover:text-fg"
           aria-label={playing ? 'Pause the story' : 'Play the story'}
         >
           {playing ? '❚❚' : '▶'}

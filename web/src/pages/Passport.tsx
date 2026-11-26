@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
+import { fmtDate } from '../lib/format'
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams } from 'wouter'
 import { Code } from '../components/Code'
 import { Page } from '../components/Layout'
 import { ScoreDial } from '../components/ScoreDial'
@@ -26,16 +27,14 @@ import { DEDUCTIONS, deduction, VERDICT_TEXT } from '../lib/score'
 
 export const DISCLAIMER = 'A high score means Bouncer found no issues with its current rules. It is not a guarantee of safety.'
 
-export function fmtDate(unix: number): string {
-  return new Date(unix * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
-}
+export { fmtDate }
 
 function gnowebPath(pkgpath: string): string {
   return config.gnoweb + pkgpath.replace(/^gno\.land/, '')
 }
 
 export default function Passport() {
-  const splat = useParams()['*'] ?? ''
+  const splat = decodeURIComponent((useParams() as Record<string, string>)['*'] ?? '')
   const m = /^(.*?)(?:@(\d+))?$/.exec(splat)!
   const pkgpath = m[1].replace(/\/+$/, '')
   const atID = m[2] ? Number(m[2]) : null
@@ -147,7 +146,7 @@ function PassportSkeleton({ pkgpath }: { pkgpath: string }) {
 
 function Section({ id, title, children, aside }: { id: string; title: string; children: React.ReactNode; aside?: React.ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-h`} className="mt-16 scroll-mt-24">
+    <section id={id} aria-labelledby={`${id}-h`} className="defer mt-16 scroll-mt-24">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <h2 id={`${id}-h`} className="text-xl font-semibold text-fg">
           <a href={`#${id}`} className="hover:text-brass-300">
@@ -380,6 +379,7 @@ function FindingCard({ n, f }: { n: number; f: reg.Finding }) {
 }
 
 function Proof({ f }: { f: reg.Finding }) {
+  const [open, setOpen] = useState(false)
   const d = evidenceDiff(f.before, f.after)
   const lines = f.exploit.split('\n').length
   return (
@@ -395,14 +395,14 @@ function Proof({ f }: { f: reg.Finding }) {
         <EvidencePanel title="After the attack" lines={d.after} />
       </div>
       <p className="text-xs text-fg-faint">Only the lines that changed are kept, with their table header; ··· marks lines left out.</p>
-      <details className="group card overflow-hidden">
+      <details className="group card overflow-hidden" onToggle={(e) => setOpen((e.target as HTMLDetailsElement).open)}>
         <summary className="flex cursor-pointer select-none items-center gap-3 px-4 py-3 text-sm text-fg hover:bg-ink-850 [&::-webkit-details-marker]:hidden">
           <span className="font-pixel text-brass-400 transition-transform group-open:rotate-90">›</span>
           The attacker realm <span className="text-fg-faint">({lines} lines, Gno)</span>
         </summary>
         <div className="border-t border-ink-700 p-3">
           <p className="px-1 pb-3 text-xs text-fg-faint">Lines that print Bouncer's evidence markers are left out; the full report has the exact source.</p>
-          <Code code={f.exploit} title="attacker_test.gno" />
+          {open && <Code code={f.exploit} title="attacker_test.gno" />}
         </div>
       </details>
     </div>

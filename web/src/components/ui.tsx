@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link } from 'wouter'
 import { VERDICT_SHORT, VERDICT_TEXT, type Verdict } from '../lib/score'
 
 // Verdict styling. Colour never stands alone: every use carries the icon

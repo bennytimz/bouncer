@@ -1,9 +1,9 @@
 @import 'tailwindcss';
-@import '@fontsource/ibm-plex-sans/400.css';
-@import '@fontsource/ibm-plex-sans/500.css';
-@import '@fontsource/ibm-plex-sans/600.css';
-@import '@fontsource/jetbrains-mono/400.css';
-@import '@fontsource/jetbrains-mono/600.css';
+@import '@fontsource/ibm-plex-sans/latin-400.css';
+@import '@fontsource/ibm-plex-sans/latin-500.css';
+@import '@fontsource/ibm-plex-sans/latin-600.css';
+@import '@fontsource/jetbrains-mono/latin-400.css';
+@import '@fontsource/jetbrains-mono/latin-600.css';
 
 @font-face {
   font-family: 'Departure Mono';
@@ -24,7 +24,7 @@
   --color-ink-500: #6b6353;
   --color-fg: #ede7d9;
   --color-fg-muted: #a39c8b;
-  --color-fg-faint: #7a7364;
+  --color-fg-faint: #958e7c;
 
   --color-brass-300: #ecd29a;
   --color-brass-400: #d9b262;
@@ -188,4 +188,11 @@
     linear-gradient(to bottom, color-mix(in oklab, var(--color-ink-700) 55%, transparent) 1px, transparent 1px);
   background-size: 24px 24px;
   mask-image: radial-gradient(ellipse at 50% 0%, black 30%, transparent 75%);
+}
+
+/* Below-the-fold sections: skip their style, layout and paint until they
+   scroll near. The intrinsic size keeps the scrollbar honest meanwhile. */
+.defer {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px;
 }

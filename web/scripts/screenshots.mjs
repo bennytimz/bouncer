@@ -17,7 +17,20 @@ for (const [name, vp] of [['desktop', { width: 1440, height: 900 }], ['mobile', 
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
   for (const r of routes) {
     await page.goto(base + r, { waitUntil: 'networkidle' })
-    await page.waitForTimeout(1200)
+    await page.waitForTimeout(2200)
+    // Scroll through like a reader: deferred sections (content-visibility)
+    // and lazy code highlighting only render once they come near the screen.
+    await page.evaluate(async () => {
+      for (let y = 0; y < document.body.scrollHeight; y += innerHeight / 2) {
+        scrollTo(0, y)
+        await new Promise((r) => setTimeout(r, 120))
+      }
+      scrollTo(0, 0)
+    })
+    // A full-page capture paints off-screen areas too; deferred sections
+    // would come out blank, so render them all for the capture.
+    await page.addStyleTag({ content: '.defer{content-visibility:visible!important}' })
+    await page.waitForTimeout(800)
     const file = `${out}/${name}-${(r.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'home').slice(-48)}.png`
     await page.screenshot({ path: file, fullPage: true })
     console.log(file, errors.length ? `ERRORS: ${errors.splice(0).join(' | ')}` : '')

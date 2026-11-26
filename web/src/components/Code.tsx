@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { CopyButton } from './ui'
 
 // Gno code, highlighted with Shiki's Go grammar (Gno is Go syntax) and a
@@ -13,7 +13,7 @@ const theme = {
   type: 'dark' as const,
   colors: { 'editor.background': '#00000000', 'editor.foreground': '#ede7d9' },
   tokenColors: [
-    { scope: ['comment', 'punctuation.definition.comment'], settings: { foreground: '#7a7364', fontStyle: 'italic' } },
+    { scope: ['comment', 'punctuation.definition.comment'], settings: { foreground: '#958e7c', fontStyle: 'italic' } },
     { scope: ['keyword', 'storage', 'storage.type', 'keyword.control', 'keyword.operator.new'], settings: { foreground: '#d9b262' } },
     { scope: ['string', 'string.quoted', 'constant.character.escape'], settings: { foreground: '#c8d6a0' } },
     { scope: ['constant.numeric', 'constant.language'], settings: { foreground: '#e0a878' } },
@@ -52,20 +52,35 @@ export function Code({
   className?: string
 }) {
   const [html, setHtml] = useState<string | null>(null)
+  const ref = useRef<HTMLElement>(null)
+  // Highlight only once the block is near the screen, and when the main
+  // thread is idle: plain text shows first, colour arrives a moment later.
   useEffect(() => {
-    if (lang !== 'go') return
+    if (lang !== 'go' || !ref.current) return
     let live = true
-    getHighlighter()
-      .then((h) => live && setHtml(h.codeToHtml(code, { lang: 'go', theme: 'bouncer' })))
-      .catch(() => {})
+    const run = () =>
+      getHighlighter()
+        .then((h) => live && setHtml(h.codeToHtml(code, { lang: 'go', theme: 'bouncer' })))
+        .catch(() => {})
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (!e.isIntersecting) return
+        io.disconnect()
+        if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 1500 })
+        else setTimeout(run, 200)
+      },
+      { rootMargin: '200px' },
+    )
+    io.observe(ref.current)
     return () => {
       live = false
+      io.disconnect()
     }
   }, [code, lang])
 
   const hl = new Set(highlightLines)
   return (
-    <figure className={`card min-w-0 max-w-full overflow-hidden ${className}`}>
+    <figure ref={ref} className={`card min-w-0 max-w-full overflow-hidden ${className}`}>
       {(title || copy) && (
         <figcaption className="flex items-center justify-between gap-3 border-b border-ink-700 px-4 py-2">
           <span className="truncate font-mono text-xs text-fg-muted">{title}</span>

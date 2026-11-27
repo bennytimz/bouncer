@@ -9,14 +9,14 @@ privately.
 The target was the top 100 realms by activity. Only 55 realms had any
 successful call in the 30-day window, so all 55 were scanned.
 
-## Result: census of the 55 most active realms on gnoland-1
+## Result: census of the 55 most active realms on gnoland-1 (2026-11-28)
 
-Activity: successful transactions calling the realm, blocks 1086254 to 1822769 (2026-10-26 to 2026-11-25). 55 realms had any call in that window.
+Activity: successful transactions calling the realm, blocks 1136685 to 1873361 (2026-10-28 to 2026-11-27). 55 realms had any call in that window.
 
 | | |
 | --- | --- |
 | Realms scanned | 55 (0 unavailable) |
-| Files scanned | 343 |
+| Files scanned | 332 |
 | Realms with any finding | 0 |
 | Realms with a Critical or High finding | 0 |
 | Realms with a PROVEN finding | 0 |
@@ -44,6 +44,10 @@ Activity: successful transactions calling the realm, blocks 1086254 to 1822769 (
 Scanner rule set `75942b5d4f00`.
 
 > Aggregate numbers only: Bouncer does not name realms in the census. Findings go to each realm's author privately. A realm without findings is not proven safe; scores here leave out dependencies.
+
+This is the census published on the registry (`bouncer/v3`, `LatestCensus()`).
+The previous run (2026-11-25, blocks 1086254 to 1822769) gave the same
+result on 55 realms and 343 files; 54 realms are in both windows.
 
 ## First run: every finding checked by hand
 

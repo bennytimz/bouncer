@@ -61,7 +61,7 @@ function fromChain(c: OnChain): View {
     source: 'chain',
     network: c.network,
     window: `${day(c.from)} to ${day(c.to)}`,
-    blocks: `${c.fromHeight.toLocaleString('en-US')} to ${c.toHeight.toLocaleString('en-US')}`,
+    blocks: `${(c.fromHeight + 1).toLocaleString('en-US')} to ${c.toHeight.toLocaleString('en-US')}`,
     active: c.active,
     scanned: c.scanned,
     files: c.files,

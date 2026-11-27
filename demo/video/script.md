@@ -20,7 +20,7 @@ totals only.
 | `Check(vault/v2, Standard())` | `true` |
 | `lending/v1` | deployed, waiting for the approver |
 | Training Grounds | deployed, waiting for the approver |
-| Census | 55 most active mainnet realms, 343 files, no findings (`docs/census.md`); the `:census` page ships in `bouncer/v3` |
+| Census | 55 most active mainnet realms, 332 files, no findings (`docs/census.md`); the `:census` page ships in `bouncer/v3` |
 
 ## URLs
 

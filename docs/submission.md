@@ -75,7 +75,7 @@ its own scan with **100, grade A**.
 - **CI gate and agent skill:** `bouncer gate` as a GitHub Action, and a
   skill that lets coding agents check a realm before integrating it.
 - **Checked against real code:** all 328 packages of Gno's `examples/`, and
-  a census of the 55 most active realms on mainnet (343 files). The census
+  a census of the 55 most active realms on mainnet (332 files). The census
   publishes totals only and names no realm. Every first-run warning was
   checked by hand; they were false alarms, and the rules were fixed.
 

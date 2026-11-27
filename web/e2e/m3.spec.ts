@@ -18,7 +18,7 @@ test('about says the project is independent', async ({ page }) => {
 })
 
 test('a Passport shows its dependency tree from on-chain imports', async ({ page }) => {
-  await page.goto('/p/gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2')
+  await page.goto('/p/gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v3')
   const tree = page.getByRole('list', { name: 'Dependency tree' })
   await expect(tree).toBeVisible({ timeout: 30_000 })
   await expect(tree.getByRole('link', { name: /avl\/v0/ }).first()).toBeVisible()

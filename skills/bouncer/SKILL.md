@@ -53,7 +53,7 @@ longer matches. Fix the cause.
 ## 2. Check a realm before integrating it
 
 With gnomcp (https://mcp.gno.dev). The registry realm is
-`gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2` on the
+`gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v3` on the
 Gno testnet (onyx-1, which may need `gno_connect` with
 `https://latest.testnets.gno.land`).
 
@@ -72,7 +72,7 @@ Gno testnet (onyx-1, which may need `gno_connect` with
 From your own realm, check at call time:
 
 ```go
-import bouncer "gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2"
+import bouncer "gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v3"
 
 if !bouncer.Check(pkgpath, bouncer.Standard()) {
 	panic("dependency did not pass Bouncer")

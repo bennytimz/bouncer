@@ -154,6 +154,7 @@ function Row({ r }: { r: PackageRow }) {
           <span className="mt-0.5 block text-xs text-fg-faint">
             Grade {a.grade} · #{a.id} · {fmtDate(a.time)}
             {!r.requested && ' · dependency'}
+            {r.path.startsWith(`${config.grounds}/`) && ' · Training Ground, vulnerable on purpose'}
           </span>
         </span>
         <span className="col-span-2 flex flex-wrap gap-1.5 sm:col-span-1">

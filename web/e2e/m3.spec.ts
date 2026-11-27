@@ -14,7 +14,7 @@ test('the census shows totals and names no realm', async ({ page }) => {
 test('about says the project is independent', async ({ page }) => {
   await page.goto('/about')
   await expect(page.getByText('not affiliated with or endorsed by the Gno.land team')).toBeVisible()
-  await expect(page.getByRole('link', { name: /bouncer\/v2/ }).first()).toBeVisible()
+  await expect(page.getByRole('link', { name: /bouncer\/v3/ }).first()).toBeVisible()
 })
 
 test('a Passport shows its dependency tree from on-chain imports', async ({ page }) => {

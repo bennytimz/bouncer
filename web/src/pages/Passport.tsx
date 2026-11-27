@@ -101,6 +101,14 @@ export default function Passport() {
               Source
             </a>
           </div>
+          {pkgpath.startsWith(`${config.grounds}/`) && (
+            <p className="mt-4 rounded-md border border-brass-600 bg-ink-850 px-4 py-2 text-sm text-fg-muted">
+              This is a Training Ground: its bug is there on purpose, for practice.{' '}
+              <Link className="link" to={`/grounds/${pkgpath.slice(config.grounds.length + 1)}`}>
+                Try to break it yourself
+              </Link>
+            </p>
+          )}
           {isOld && (
             <p className="mt-4 rounded-md border border-ink-600 bg-ink-850 px-4 py-2 text-sm text-fg-muted">
               You are viewing an older attestation (#{a.id}).{' '}

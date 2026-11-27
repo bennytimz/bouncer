@@ -293,7 +293,7 @@ function Validation() {
       </p>
       <p>
         <strong className="font-medium text-fg">Mainnet census.</strong> The {config.census.realms} realms called on {config.census.network} in the last{' '}
-        {config.census.windowDays} days ({config.census.files} files). The first run raised {config.census.firstRunWarnings} warnings; every one was checked by
+        {config.census.windowDays} days ({config.census.files} files). The first run raised {config.census.firstRun.findings} warnings; every one was checked by
         hand, all were false alarms, and the rules were fixed. The rerun: {config.census.findings} findings. The census publishes totals only and names no realm.{' '}
         <Link className="link" to="/census">
           The census

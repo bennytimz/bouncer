@@ -258,3 +258,77 @@ export async function score(pkgpath: string, signal?: AbortSignal): Promise<numb
   const [n, ok] = await qeval(R(), `Score(${goString(pkgpath)})`, signal)
   return ok?.value === true ? num(n.value) : null
 }
+
+// Census is the latest mainnet census, from bouncer/v3 on (LatestCensus).
+export interface CensusRule {
+  rule: string
+  realms: number
+  findings: number
+  proven: number
+}
+
+export interface Census {
+  network: string
+  rulesetHash: string
+  fromHeight: number
+  toHeight: number
+  from: number // unix seconds
+  to: number
+  ranked: number
+  active: number
+  scanned: number
+  unavailable: number
+  files: number
+  withFindings: number
+  withProven: number
+  criticalOrHigh: number
+  meanScore: number
+  grades: number[] // A, B, C, D, F
+  clear: number
+  review: number
+  notRecommended: number
+  rules: CensusRule[]
+  attester: string
+  height: number
+}
+
+export function parseCensus(v: GnoValue): Census {
+  const f = arr(v)
+  return {
+    network: str(f[0]),
+    rulesetHash: str(f[1]),
+    fromHeight: num(f[2]),
+    toHeight: num(f[3]),
+    from: num(f[4]),
+    to: num(f[5]),
+    ranked: num(f[6]),
+    active: num(f[7]),
+    scanned: num(f[8]),
+    unavailable: num(f[9]),
+    files: num(f[10]),
+    withFindings: num(f[11]),
+    withProven: num(f[12]),
+    criticalOrHigh: num(f[13]),
+    meanScore: num(f[14]) / 10,
+    grades: arr(f[15]).map(num),
+    clear: num(f[16]),
+    review: num(f[17]),
+    notRecommended: num(f[18]),
+    rules: arr(f[19]).map((r) => {
+      const x = arr(r)
+      return { rule: str(x[0]), realms: num(x[1]), findings: num(x[2]), proven: num(x[3]) }
+    }),
+    attester: str(f[20]),
+    height: num(f[21]),
+  }
+}
+
+// latestCensus is null on registries before v3, or before the first census.
+export async function latestCensus(signal?: AbortSignal): Promise<Census | null> {
+  try {
+    const [c, ok] = await qeval(R(), 'LatestCensus()', signal)
+    return ok?.value === true ? parseCensus(c.value) : null
+  } catch {
+    return null
+  }
+}

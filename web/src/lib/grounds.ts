@@ -62,9 +62,18 @@ export const TARGETS: Target[] = [
   },
 ]
 
-function hunter(v: GnoValue): Hunter {
-  const f = (v as GnoValue[]) ?? []
-  return { addr: str(f[0]), credited: num(f[1]), paid: num(f[2]), height: num(f[3]) }
+export function parseHunters(v: GnoValue): Hunter[] {
+  return arr(v).map((h) => {
+    const f = (h as GnoValue[]) ?? []
+    return { addr: str(f[0]), credited: num(f[1]), paid: num(f[2]), height: num(f[3]) }
+  })
+}
+
+export function parseBoard(v: GnoValue): BoardEntry[] {
+  return arr(v).map((e) => {
+    const f = (e as GnoValue[]) ?? []
+    return { hunter: str(f[0]), ground: str(f[1]), height: num(f[2]) }
+  })
 }
 
 function missing(e: unknown) {
@@ -74,7 +83,7 @@ function missing(e: unknown) {
 export async function groundState(path: string, signal?: AbortSignal): Promise<GroundState> {
   try {
     const [[b], [h]] = await Promise.all([qeval(path, 'Broken()', signal), qeval(path, 'Hunters()', signal)])
-    return { live: true, broken: b?.value === true, hunters: arr(h?.value ?? null).map(hunter) }
+    return { live: true, broken: b?.value === true, hunters: parseHunters(h?.value ?? null) }
   } catch (e) {
     if (missing(e)) return { live: false, broken: false, hunters: [] }
     throw e
@@ -84,10 +93,7 @@ export async function groundState(path: string, signal?: AbortSignal): Promise<G
 export async function board(signal?: AbortSignal): Promise<BoardEntry[] | null> {
   try {
     const [b] = await qeval(config.grounds, 'Board()', signal)
-    return arr(b?.value ?? null).map((v) => {
-      const f = (v as GnoValue[]) ?? []
-      return { hunter: str(f[0]), ground: str(f[1]), height: num(f[2]) }
-    })
+    return parseBoard(b?.value ?? null)
   } catch (e) {
     if (missing(e)) return null
     throw e

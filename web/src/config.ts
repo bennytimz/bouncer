@@ -9,6 +9,7 @@ export const config = {
   rpc: 'https://rpc.onyx.testnets.gno.land:443',
   indexer: 'https://indexer.onyx.testnets.gno.land/graphql/query',
   gnoweb: 'https://latest.testnets.gno.land',
+  site: 'https://bouncer-scan.vercel.app',
 
   namespace: NS,
   registry: `gno.land/r/${NS}/bouncer/v2`,
@@ -30,12 +31,30 @@ export const config = {
   // from bouncer/v3 on (LatestCensus); until then the app shows these.
   census: {
     network: 'gnoland-1',
+    rulesetHash: '75942b5d4f00',
+    fromHeight: 1086254,
+    toHeight: 1822769,
+    from: '2026-10-26',
+    date: '2026-11-25',
+    windowDays: 30,
+    ranked: 100,
+    active: 55,
     realms: 55,
     files: 343,
     findings: 0,
-    firstRunWarnings: 8,
-    windowDays: 30,
-    date: '2026-11-25',
+    meanScore: 100,
+    calls: 47480,
+    grades: [55, 0, 0, 0, 0],
+    // Realms by number of .gno files scanned (coarse buckets, no names).
+    sizes: [
+      ['1', 17],
+      ['2–5', 12],
+      ['6–10', 19],
+      ['11–20', 5],
+      ['21+', 2],
+    ] as [string, number][],
+    // First run: every finding was read by hand; all were false alarms.
+    firstRun: { realms: 54, files: 342, flagged: 5, findings: 8, byRule: [['B03', 7], ['B05', 1]] as [string, number][] },
   },
 
   // Full JSON reports. The repo is private until Dec 16, so fetching them

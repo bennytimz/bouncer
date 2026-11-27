@@ -25,6 +25,7 @@ import {
 import { config } from '../config'
 import { describeChanges, diffFindings, evidenceDiff, type EvidenceLine } from '../lib/diff'
 import { useAttestTxs, useDepStatuses, usePassport, useReport } from '../lib/queries'
+import { edgesOf } from '../lib/imports'
 import * as reg from '../lib/registry'
 import { DEDUCTIONS, deduction, VERDICT_TEXT } from '../lib/score'
 
@@ -504,6 +505,14 @@ function DepChip({ status }: { status: string }) {
 function Dependencies({ deps, pkgpath }: { deps: reg.Deps; pkgpath: string }) {
   const [filter, setFilter] = useState<string>('all')
   const live = useDepStatuses(deps.list.map((d) => d.path))
+  const paths = deps.list.map((d) => d.path)
+  const tree = useQuery({
+    queryKey: ['edges', paths],
+    queryFn: ({ signal }) => edgesOf(paths, signal),
+    enabled: paths.length > 0,
+    staleTime: Infinity,
+    retry: 1,
+  })
   if (!deps.list.length)
     return (
       <Section id="dependencies" title="Dependencies">
@@ -542,31 +551,150 @@ function Dependencies({ deps, pkgpath }: { deps: reg.Deps; pkgpath: string }) {
         not been scanned yet, which is not a finding.
       </p>
       <div className="card p-5">
-        <div className="font-mono text-sm text-fg">{shortPath(pkgpath)}</div>
-        {groups.map(([title, list]) => {
-          const shown = list.filter((d) => filter === 'all' || status(d) === filter)
-          if (!list.length) return null
-          return (
-            <div key={title} className="ml-2 mt-3 border-l border-ink-600 pl-5">
-              <div className="relative -ml-5 pl-5 text-xs text-fg-faint before:absolute before:left-0 before:top-2 before:h-px before:w-4 before:bg-ink-600">{title}</div>
-              <ul className="mt-1">
-                {shown.map((d) => (
-                  <li key={d.path} className="relative flex flex-wrap items-center gap-3 py-1.5 pl-5 before:absolute before:left-0 before:top-1/2 before:h-px before:w-4 before:bg-ink-600">
-                    <PackageLink path={d.path} />
-                    <DepChip status={status(d)} />
-                  </li>
-                ))}
-                {!shown.length && <li className="py-1.5 pl-5 text-xs text-fg-faint">None with this status.</li>}
-              </ul>
-            </div>
-          )
-        })}
+        {tree.data ? (
+          <DepTree root={pkgpath} deps={deps.list} edges={tree.data} status={status} filter={filter} />
+        ) : (
+          <>
+            <div className="font-mono text-sm text-fg">{shortPath(pkgpath)}</div>
+            {groups.map(([title, list]) => {
+              const shown = list.filter((d) => filter === 'all' || status(d) === filter)
+              if (!list.length) return null
+              return (
+                <div key={title} className="ml-2 mt-3 border-l border-ink-600 pl-5">
+                  <div className="relative -ml-5 pl-5 text-xs text-fg-faint before:absolute before:left-0 before:top-2 before:h-px before:w-4 before:bg-ink-600">{title}</div>
+                  <ul className="mt-1">
+                    {shown.map((d) => (
+                      <li key={d.path} className="relative flex flex-wrap items-center gap-3 py-1.5 pl-5 before:absolute before:left-0 before:top-1/2 before:h-px before:w-4 before:bg-ink-600">
+                        <PackageLink path={d.path} />
+                        <DepChip status={status(d)} />
+                      </li>
+                    ))}
+                    {!shown.length && <li className="py-1.5 pl-5 text-xs text-fg-faint">None with this status.</li>}
+                  </ul>
+                </div>
+              )
+            })}
+            <p className="mt-3 text-xs text-fg-faint" aria-live="polite">
+              {tree.isPending ? 'Reading import edges from the chain…' : tree.isError ? 'Could not read import edges; showing direct and indirect groups.' : ''}
+            </p>
+          </>
+        )}
         <p className="mt-4 text-xs text-fg-faint">
           Score impact: −{DEDUCTIONS.directAtRisk} per direct at risk, −{DEDUCTIONS.indirectAtRisk} per indirect at risk, −{DEDUCTIONS.unverified} per unverified (max −
           {DEDUCTIONS.unverifiedCap}).
         </p>
       </div>
     </Section>
+  )
+}
+
+// DepTree: who imports whom, from the packages' own source. Each node shows its
+// live status; a collapsed node that hides an at-risk or unverified package
+// says so. The filter dims the rest instead of hiding it, so the path to a
+// package stays visible.
+const WORST: Record<string, number> = { verified: 0, unverified: 1, 'at-risk': 2 }
+
+function DepTree({
+  root,
+  deps,
+  edges,
+  status,
+  filter,
+}: {
+  root: string
+  deps: reg.Dep[]
+  edges: Map<string, string[]>
+  status: (d: reg.Dep) => string
+  filter: string
+}) {
+  const byPath = new Map(deps.map((d) => [d.path, d]))
+  const kids = (p: string) => (p === root ? deps.filter((d) => d.direct).map((d) => d.path) : (edges.get(p) ?? []).filter((x) => byPath.has(x)))
+  // Indirect packages no edge reaches (should not happen) still get shown.
+  const reached = new Set<string>()
+  const walk = (p: string, seen: Set<string>) => {
+    for (const k of kids(p)) if (!seen.has(k)) (reached.add(k), walk(k, new Set([...seen, k])))
+  }
+  walk(root, new Set([root]))
+  const orphans = deps.filter((d) => !reached.has(d.path)).map((d) => d.path)
+  const [open, setOpen] = useState<Set<string>>(() => new Set([root]))
+  const toggle = (key: string) => setOpen((o) => (o.has(key) ? new Set([...o].filter((k) => k !== key)) : new Set([...o, key])))
+  const worst = (p: string, seen: Set<string>): string => {
+    let w = 'verified'
+    for (const k of kids(p)) {
+      if (seen.has(k)) continue
+      const d = byPath.get(k)!
+      for (const s of [status(d), worst(k, new Set([...seen, k]))]) if (WORST[s] > WORST[w]) w = s
+    }
+    return w
+  }
+  const allKeys = () => {
+    const keys = new Set<string>()
+    const go = (p: string, key: string, seen: Set<string>) => {
+      keys.add(key)
+      for (const k of kids(p)) if (!seen.has(k)) go(k, `${key}>${k}`, new Set([...seen, k]))
+    }
+    go(root, root, new Set([root]))
+    return keys
+  }
+
+  const node = (p: string, key: string, seen: Set<string>, depth: number): React.ReactNode => {
+    const children = kids(p).filter((k) => !seen.has(k))
+    const isOpen = open.has(key)
+    const d = byPath.get(p)
+    const s = d ? status(d) : null
+    const hidden = !isOpen && children.length ? worst(p, seen) : 'verified'
+    const dim = filter !== 'all' && d && s !== filter
+    return (
+      <li key={key} className={depth ? 'relative pl-5 before:absolute before:left-0 before:top-[1.1rem] before:h-px before:w-4 before:bg-ink-600' : ''}>
+        <div className={`flex flex-wrap items-center gap-2 py-1.5 ${dim ? 'opacity-40' : ''}`}>
+          {children.length ? (
+            <button
+              type="button"
+              aria-expanded={isOpen}
+              aria-label={`${isOpen ? 'Collapse' : 'Expand'} ${shortPath(p)}`}
+              onClick={() => toggle(key)}
+              className="grid h-5 w-5 place-items-center rounded border border-ink-600 font-mono text-xs text-fg-muted hover:border-brass-500 hover:text-fg"
+            >
+              {isOpen ? '−' : '+'}
+            </button>
+          ) : (
+            <span aria-hidden className="inline-block w-5" />
+          )}
+          {depth ? <PackageLink path={p} /> : <span className="font-mono text-sm text-fg">{shortPath(p)}</span>}
+          {s && <DepChip status={s} />}
+          {d && depth === 1 && <span className="text-xs text-fg-faint">direct</span>}
+          {!isOpen && children.length > 0 && (
+            <span className="text-xs text-fg-faint">
+              {children.length} import{children.length === 1 ? '' : 's'}
+              {hidden !== 'verified' && <span className={hidden === 'at-risk' ? 'text-red' : ''}>, {hidden === 'at-risk' ? 'one at risk' : 'not all verified'}</span>}
+            </span>
+          )}
+        </div>
+        {isOpen && children.length > 0 && (
+          <ul className="ml-2.5 border-l border-ink-600">{children.map((k) => node(k, `${key}>${k}`, new Set([...seen, k]), depth + 1))}</ul>
+        )}
+      </li>
+    )
+  }
+
+  return (
+    <div>
+      <div className="mb-2 flex gap-3 text-xs">
+        <button type="button" className="text-brass-400 hover:text-brass-300" onClick={() => setOpen(allKeys())}>
+          Expand all
+        </button>
+        <button type="button" className="text-brass-400 hover:text-brass-300" onClick={() => setOpen(new Set([root]))}>
+          Collapse
+        </button>
+      </div>
+      <ul aria-label="Dependency tree">{node(root, root, new Set([root]), 0)}</ul>
+      {orphans.length > 0 && (
+        <div className="mt-3 text-xs text-fg-faint">
+          Also recorded: {orphans.map((p) => shortPath(p)).join(', ')}
+        </div>
+      )}
+      <p className="mt-3 text-xs text-fg-faint">Edges read from each package’s source on-chain; statuses from the registry.</p>
+    </div>
   )
 }
 

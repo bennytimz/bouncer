@@ -883,7 +883,7 @@ function DisputeForm({ pkgpath, current }: { pkgpath: string; current: reg.Attes
           <input
             value={hash}
             onChange={(e) => setHash(e.currentTarget.value)}
-            spellcheck={false}
+            spellCheck={false}
             className="mt-1 w-full rounded-md border border-ink-600 bg-ink-950 px-3 py-2 font-mono text-[13px] text-fg"
             placeholder="sha256 of your report JSON"
           />

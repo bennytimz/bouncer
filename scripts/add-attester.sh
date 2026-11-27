@@ -9,7 +9,7 @@ BOT=${1:?usage: add-attester.sh <bot address>}
 KEY=${KEY:-bouncer}
 ADDR=${ADDR:-g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj}
 REMOTE=${REMOTE:-https://rpc.onyx.testnets.gno.land:443}
-REGISTRY=${REGISTRY:-gno.land/r/$ADDR/bouncer/v2}
+REGISTRY=${REGISTRY:-gno.land/r/$ADDR/bouncer/v3}
 
 [[ "$BOT" =~ ^g1[02-9ac-hj-np-z]{38}$ ]] || { echo "not a g1 address: $BOT" >&2; exit 2; }
 

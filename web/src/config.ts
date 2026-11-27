@@ -12,14 +12,14 @@ export const config = {
   site: 'https://bouncer-scan.vercel.app',
 
   namespace: NS,
-  registry: `gno.land/r/${NS}/bouncer/v2`,
+  registry: `gno.land/r/${NS}/bouncer/v3`,
   grounds: `gno.land/r/${NS}/bouncer/grounds`,
-  lending: `gno.land/r/${NS}/lending/v1`,
+  lending: `gno.land/r/${NS}/lending/v2`,
   bot: 'g1ed4syrr7g54yks8lv36ayluwt56c4ds6rv59m6',
 
   // Name of the policy option that tolerates disputes: bouncer/v2 has
   // WithOpenDisputes; v3 renames it WithDisputed.
-  disputeOption: 'WithOpenDisputes',
+  disputeOption: 'WithDisputed',
 
   // The demo story: a vault with a proven bug, and its fix.
   demo: {

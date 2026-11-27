@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pathProblem } from './pkgpath'
 
-// Mirrors validPkgPath in realms/r/bouncer/v2/bouncer.gno.
+// Mirrors validPkgPath in realms/r/bouncer/v3/bouncer.gno.
 describe('pathProblem', () => {
   it.each([
     'gno.land/r/demo/foo',

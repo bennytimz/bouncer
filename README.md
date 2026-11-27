@@ -22,10 +22,10 @@ the Gno.land team.
 | What | Where |
 | --- | --- |
 | **Web app**: Passports, Explorer, the vault story | **https://bouncer-scan.vercel.app** |
-| Registry: Noticeboard, Passports, `Check()`, `Badge()` | [`r/…/bouncer/v2`](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2) |
-| Demo vault with a proven bug (v1) | [Passport](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2:realm/gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1) · [realm](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1) |
-| The fixed vault (v2) | [Passport](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2:realm/gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v2) · [realm](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v2) |
-| Lending desk that calls `Check()` | [`r/…/lending/v1`](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/lending/v1) |
+| Registry: Noticeboard, Passports, `Check()`, `Badge()` | [`r/…/bouncer/v3`](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v3) |
+| Demo vault with a proven bug (v1) | [Passport](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v3:realm/gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1) · [realm](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1) |
+| The fixed vault (v2) | [Passport](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v3:realm/gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v2) · [realm](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v2) |
+| Lending desk that calls `Check()` | [`r/…/lending/v2`](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/lending/v2) |
 | Training Grounds: break deliberately vulnerable realms, then `Claim()` | [`r/…/bouncer/grounds`](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/grounds) |
 | Badge SVG package | [`p/…/bouncer/badge/v0`](https://latest.testnets.gno.land/p/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/badge/v0) |
 | Scanner bot (attester) | `g1ed4syrr7g54yks8lv36ayluwt56c4ds6rv59m6`; [runs](https://github.com/bennytimz/bouncer/actions/workflows/bot.yml), full reports on the [`reports`](https://github.com/bennytimz/bouncer/tree/reports) branch |
@@ -113,7 +113,7 @@ other package.
 ### Check a package before you integrate it (Gno)
 
 ```go
-import bouncer "gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2"
+import bouncer "gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v3"
 
 func Integrate(cur realm, vault string) {
 	// ...
@@ -155,10 +155,10 @@ Other reads:
 
 ### Request a scan
 
-Open the [Noticeboard](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2)
+Open the [Noticeboard](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v3)
 and submit the scan-request form with a wallet (Adena). The bot serves
 requests every 30 minutes. The result appears at
-`…/bouncer/v2:realm/<pkgpath>`.
+`…/bouncer/v3:realm/<pkgpath>`.
 
 ### Scan your own code (CLI)
 
@@ -262,7 +262,7 @@ fixed. Aggregate numbers and the three false-alarm shapes are in
 | `internal/prove` | Exploit generators (`gen/`) and the runner: one temporary workspace per attempt, retried once on toolchain errors |
 | `internal/score`, `internal/gate` | The formula and policies (checked against the realm's own code in CI), and the gate |
 | `internal/bot`, `internal/chain` | The scanner bot: read requests, fetch source (`vm/qfile`), attest with `gnokey` |
-| `realms/r/bouncer/v2` | The registry realm: requests, attestations, disputes, Passports, `Check()`, `Badge()` |
+| `realms/r/bouncer/v3` | The registry realm: requests, attestations, disputes, Passports, `Check()`, `Badge()` |
 | `realms/r/bouncer/grounds` | Training Grounds: B01 and B05 targets you can break and `Claim()` |
 | `realms/p/bouncer/badge/v0` | Pure SVG badge builder |
 | `demo/vault`, `demo/lending` | The demo story |

@@ -212,6 +212,14 @@ One unexplained `go test ./internal/prove` failure was seen once on the onyx too
 
 Both grounds are also scanned (one finding each: B01, B05) and PROVEN by `bouncer prove`.
 
+**Testnet (2026-11-27).** All three grounds passed the approver and are live
+on onyx-1: `vm/qpkgmeta_json` gives `"status":"live"` at heights 1389777
+(b01), 1389782 (b05) and 1389787 (grounds), so dependencies went in before
+the parent. The approver page's empty "On chain" column was stale. `Broken()`,
+`Hunters()` and `Board()` answer through `vm/qeval`, and the web app's parsers
+are tested on real output from a broken-and-claimed gnodev run
+(`web/src/lib/grounds.test.ts`).
+
 ## Week-1 checklist
 
 - [x] `testing` helpers can simulate an attacker realm (B01: filetest `PKGPATH`) and a MsgRun payment bypass (B05: `SetRealm` + `runtime.NewRealm` + `SetOriginSend`)

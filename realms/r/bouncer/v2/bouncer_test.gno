@@ -1,8 +1,6 @@
 package bouncer
 
 import (
-	"chain"
-	"chain/banker"
 	"strings"
 	"testing"
 
@@ -27,19 +25,12 @@ func reset() {
 	requests = avl.NewTree()
 	openByRequester = avl.NewTree()
 	openRequests = avl.NewTree()
-	openByPkg = avl.NewTree()
 	requestID = 0
 	records = avl.NewTree()
 	byAuthor = avl.NewTree()
 	families = avl.NewTree()
 	disputes = avl.NewTree()
-	disputesByPkg = avl.NewTree()
-	openDisputes = avl.NewTree()
-	openByFiler = avl.NewTree()
-	openToRescan = avl.NewTree()
-	disputeID = 0
 	recent = nil
-	census, hasCensus = Census{}, false
 	totalFindings, totalProven = 0, 0
 }
 
@@ -47,21 +38,6 @@ func reset() {
 // inline right before each crossing call, never from a helper.
 
 func hash(c string) string { return strings.Repeat(c, 64) }
-
-// fund makes the next call carry a dispute deposit, credited to this realm
-// as a real MsgCall -send would.
-func fund() {
-	coins := chain.Coins{{"ugnot", DisputeDeposit}}
-	testing.SetOriginSend(coins)
-	testing.IssueCoins(chain.PackageAddress(selfPath), coins)
-}
-
-// rest is what OpenDisputesText lists for an attestation made by attest().
-var rest = hash("a") + " " + hash("b") + " 0.1.0 master.1+f0f9c70"
-
-func balance(addr address) int64 {
-	return banker.NewReadonlyBanker().GetCoin(addr, "ugnot")
-}
 
 // attest posts an attestation as the bot (which must be an attester).
 func attest(cur realm, pkgpath, report, findings, deps string) {
@@ -225,92 +201,33 @@ func TestDispute(cur realm, t *testing.T) {
 	reset()
 	addBot(cur)
 	pkg := "gno.land/r/demo/clean"
-	fund()
 	testing.SetRealm(testing.NewUserRealm(bob))
 	uassert.AbortsWithMessage(t, cur, "no attestation to dispute", func() { Dispute(cross(cur), pkg, hash("e"), "x") })
 
 	attest(cur, pkg, hash("c"), "", "")
 	uassert.True(t, Check(pkg, Strict()))
 
-	fund()
 	testing.SetRealm(testing.NewUserRealm(bob))
 	uassert.AbortsWithMessage(t, cur, "a dispute needs a report that differs from the attested one", func() {
 		Dispute(cross(cur), pkg, hash("c"), "same report")
 	})
-	testing.SetOriginSend(chain.Coins{{"ugnot", 1}})
-	testing.SetRealm(testing.NewUserRealm(bob))
-	uassert.AbortsWithMessage(t, cur, "a dispute needs a deposit of exactly 1000000ugnot", func() {
-		Dispute(cross(cur), pkg, hash("e"), "cheap")
-	})
-	fund()
-	testing.SetRealm(testing.NewCodeRealm("gno.land/r/demo/middleman"))
-	uassert.AbortsWithMessage(t, cur, "file a dispute with a direct call (gnokey maketx call), sending the deposit", func() {
-		Dispute(cross(cur), pkg, hash("e"), "from a realm")
-	})
-
-	fund()
 	testing.SetRealm(testing.NewUserRealm(bob))
 	id := Dispute(cross(cur), pkg, hash("e"), "my run finds B01 at vault.gno:12")
-	fund()
 	testing.SetRealm(testing.NewUserRealm(bob))
 	uassert.AbortsWithMessage(t, cur, "you already have an open dispute on this package", func() {
 		Dispute(cross(cur), pkg, hash("f"), "again")
 	})
-	// An open dispute changes no policy by itself; it queues a re-scan.
-	uassert.True(t, Check(pkg, Strict()))
-	uassert.Equal(t, "1 "+pkg+" "+rest+"\n", OpenDisputesText(10))
-	uassert.True(t, strings.Contains(Render("realm/"+pkg), "⏳ open: waiting for a re-scan"))
+	uassert.False(t, Check(pkg, Strict()))  // open dispute
+	uassert.True(t, Check(pkg, Standard())) // Standard tolerates disputes
 
 	testing.SetRealm(testing.NewUserRealm(alice))
-	uassert.AbortsWithMessage(t, cur, "attester only", func() { SettleDispute(cross(cur), id, hash("9")) })
-	before := balance(bob)
+	uassert.AbortsWithMessage(t, cur, "admin or attester only", func() { ResolveDispute(cross(cur), id, "no") })
 	testing.SetRealm(testing.NewUserRealm(botAddr))
-	SettleDispute(cross(cur), id, hash("c")) // the re-scan reproduces the attested report
-	uassert.Equal(t, before, balance(bob))   // deposit kept
+	ResolveDispute(cross(cur), id, "re-ran with 0.1.1: no B01")
 	uassert.True(t, Check(pkg, Strict()))
-	uassert.Equal(t, "", OpenDisputesText(10))
 	ds := DisputesFor(pkg)
 	urequire.Equal(t, 1, len(ds))
-	uassert.Equal(t, DisputeRejected, ds[0].Status)
-	uassert.Equal(t, hash("c"), ds[0].RescanHash)
-	testing.SetRealm(testing.NewUserRealm(botAddr))
-	uassert.AbortsWithMessage(t, cur, "dispute already settled", func() { SettleDispute(cross(cur), id, hash("9")) })
-
-	// Upheld: the re-scan differs. The attestation is marked disputed,
-	// Strict fails, Standard does not, and the deposit comes back.
-	fund()
-	testing.SetRealm(testing.NewUserRealm(bob))
-	id2 := Dispute(cross(cur), pkg, hash("e"), "still B01")
-	before = balance(bob)
-	testing.SetRealm(testing.NewUserRealm(botAddr))
-	SettleDispute(cross(cur), id2, hash("9"))
-	uassert.Equal(t, before+DisputeDeposit, balance(bob))
-	a, _ := Latest(pkg)
-	uassert.True(t, a.Disputed)
-	uassert.False(t, Check(pkg, Strict()))
-	uassert.True(t, Check(pkg, Standard()))
-	uassert.False(t, Check(pkg, Custom(0)))
-	uassert.True(t, Check(pkg, Custom(0).WithDisputed()))
-	page := Render("realm/" + pkg)
-	uassert.True(t, strings.Contains(page, "⚠️ **Disputed.**"))
-	uassert.True(t, strings.Contains(page, "⚠️ upheld: the re\\-scan"))
-
-	// A new attestation supersedes the disputed one.
-	attest(cur, pkg, hash("9"), "", "")
-	uassert.True(t, Check(pkg, Strict()))
-
-	// Closing by hand refunds and marks nothing.
-	fund()
-	testing.SetRealm(testing.NewUserRealm(bob))
-	id3 := Dispute(cross(cur), pkg, hash("e"), "third")
-	testing.SetRealm(testing.NewUserRealm(alice))
-	uassert.AbortsWithMessage(t, cur, "admin or attester only", func() { ResolveDispute(cross(cur), id3, "no") })
-	before = balance(bob)
-	testing.SetRealm(testing.NewUserRealm(adminAddr))
-	ResolveDispute(cross(cur), id3, "package no longer fetchable")
-	uassert.Equal(t, before+DisputeDeposit, balance(bob))
-	a, _ = Latest(pkg)
-	uassert.False(t, a.Disputed)
+	uassert.True(t, ds[0].Resolved)
 }
 
 func TestReply(cur realm, t *testing.T) {
@@ -368,7 +285,7 @@ func TestCheckPolicies(cur realm, t *testing.T) {
 		uassert.Equal(t, c.standard, Check(c.pkg, Standard()), c.pkg+" standard")
 	}
 	// No policy accepts red, however loose.
-	loose := Custom(0).WithProvenMedium().WithDisputed()
+	loose := Custom(0).WithProvenMedium().WithOpenDisputes()
 	uassert.False(t, Check("gno.land/r/demo/high", loose))
 	uassert.False(t, Check("gno.land/r/demo/crit", loose))
 	uassert.True(t, Check("gno.land/r/demo/med", loose))
@@ -394,10 +311,7 @@ func TestRender(cur realm, t *testing.T) {
 	reset()
 	addBot(cur)
 	v1 := "gno.land/r/" + alice.String() + "/vault/v1"
-	testing.SetRealm(testing.NewUserRealm(alice))
-	RequestScan(cross(cur), v1)
 	attest(cur, v1, hash("c"), "B01,high,PROVEN,vault.gno,64;B05,critical,PROVEN,vault.gno,35", "")
-	attest(cur, "gno.land/p/nt/avl/v0", hash("c"), "", "") // a dependency: no request
 	attest(cur, v1, hash("d"), "B05,critical,PROVEN,vault.gno,35", "")
 	testing.SetRealm(testing.NewUserRealm(alice))
 	Reply(cross(cur), v1, "fixed [x](javascript:alert(1)) <script>alert(1)</script> | col", "gno.land/r/"+alice.String()+"/vault/v2")
@@ -406,8 +320,6 @@ func TestRender(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(home, `<gno-form exec="RequestScan">`))
 	uassert.True(t, strings.Contains(home, Disclaimer))
 	uassert.True(t, strings.Contains(home, "/bouncer/v2:realm/"+v1))
-	uassert.False(t, strings.Contains(home, "avl/v0"))                                 // dependencies stay off the recent list
-	uassert.True(t, strings.Contains(Render("realm/gno.land/p/nt/avl/v0"), "Grade A")) // but have a Passport
 
 	page := Render("realm/" + v1)
 	uassert.True(t, strings.Contains(page, "## 60 / 100 · Grade C · 🔴 Not recommended for integration"))

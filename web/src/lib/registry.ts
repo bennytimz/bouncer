@@ -77,6 +77,7 @@ export interface Request {
   height: number
   status: string
   note: string
+  attestation: number // the attestation that answered it (registry API 3; 0 before)
 }
 
 export interface Dispute {
@@ -116,7 +117,7 @@ const F_ATTEST_V2 = ['id', 'pkgPath', 'sourceHash', 'scannerVersion', 'rulesetHa
 const F_ATTEST_V3 = [...F_ATTEST_V2, 'disputed']
 const F_GUIDE_V2 = ['title', 'guide', 'meaning', 'danger', 'fix', 'example', 'why']
 const F_GUIDE_V3 = ['title', 'severity', 'guide', 'vulnerable', 'meaning', 'danger', 'fix', 'example', 'why']
-const F_REQUEST = ['id', 'pkgPath', 'requester', 'height', 'status', 'note']
+const F_REQUEST = ['id', 'pkgPath', 'requester', 'height', 'status', 'note', 'attestation']
 const F_DISPUTE_V2 = ['id', 'pkgPath', 'attestationID', 'reportHash', 'note', 'filer', 'height', 'resolved', 'resolution']
 const F_DISPUTE_V3 = ['id', 'pkgPath', 'attestationID', 'reportHash', 'note', 'filer', 'deposit', 'height', 'status', 'rescanHash', 'resolution', 'settledBy']
 const F_REPLY = ['author', 'note', 'successor', 'height']
@@ -160,12 +161,12 @@ function guidance(v: GnoValue): Guidance {
   }
 }
 
-function request(v: GnoValue): Request {
+export function request(v: GnoValue): Request {
   const r = zip(v, F_REQUEST)
-  return { id: num(r.id), pkgPath: str(r.pkgPath), requester: str(r.requester), height: num(r.height), status: str(r.status), note: str(r.note) }
+  return { id: num(r.id), pkgPath: str(r.pkgPath), requester: str(r.requester), height: num(r.height), status: str(r.status), note: str(r.note), attestation: num(r.attestation ?? 0) }
 }
 
-function dispute(v: GnoValue): Dispute {
+export function dispute(v: GnoValue): Dispute {
   const d = zip(v, F_DISPUTE_V2, F_DISPUTE_V3)
   const status = d.status != null ? str(d.status) : bool(d.resolved) ? 'resolved' : 'open'
   return {

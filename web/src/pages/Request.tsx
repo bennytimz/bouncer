@@ -301,6 +301,11 @@ function Tracker({ id }: { id: number }) {
         <div className="card p-6">
           <p className="font-medium text-fg">{r.status === 'cancelled' ? 'The requester withdrew this request.' : 'The bot closed this request without a scan.'}</p>
           {r.note && <p className="mt-2 text-sm text-fg-muted">Note: {r.note}</p>}
+          {r.status === 'closed' && r.attestation > 0 && (
+            <p className="mt-2 text-sm text-fg-muted">
+              It already has a Passport (attestation #{r.attestation}): <PackageLink path={r.pkgPath} />
+            </p>
+          )}
           <Link className="link mt-4 inline-block text-sm" to="/request">
             Make a new request
           </Link>
@@ -323,7 +328,7 @@ function Tracker({ id }: { id: number }) {
                 <p className="mt-1 text-xs text-fg-muted">
                   {i === 0 && `block ${r.height.toLocaleString('en-US')}`}
                   {i === 1 && now && (pos >= 0 ? `${pos === 0 ? 'next in line' : `${pos} ahead`} · checking every 10 s` : 'checking every 10 s')}
-                  {i === 2 && att.data && `attestation #${att.data.id} · ${fmtDate(att.data.time)}`}
+                  {i === 2 && att.data && `attestation #${r.attestation || att.data.id} · ${fmtDate(att.data.time)}`}
                   {i === 3 && att.data && 'ready'}
                 </p>
               </li>

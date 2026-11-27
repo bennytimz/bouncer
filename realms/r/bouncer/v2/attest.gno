@@ -47,9 +47,6 @@ type Attestation struct {
 	Attester       address
 	Height         int64
 	Time           int64 // unix seconds, block time
-	// Disputed is set when a dispute against this attestation was upheld:
-	// an attester's re-scan produced a different report.
-	Disputed bool
 }
 
 // AuthorReply is an author's response to a Passport.
@@ -64,10 +61,6 @@ type AuthorReply struct {
 type record struct {
 	history []Attestation // oldest first
 	replies []AuthorReply
-	// requested is set once an attestation of this package answered a
-	// scan request. Packages attested only as dependencies never are, so
-	// they stay off the Noticeboard's recent list.
-	requested bool
 }
 
 const (
@@ -142,12 +135,8 @@ func Attest(cur realm, pkgpath, sourceHash, scannerVersion, rulesetHash, toolcha
 	rec.history = append(rec.history, a)
 	totalFindings += len(fs)
 	totalProven += countProven(fs)
-	if closeRequestsFor(pkgpath) > 0 {
-		rec.requested = true
-	}
-	if rec.requested {
-		markRecent(pkgpath)
-	}
+	markRecent(pkgpath)
+	closeRequestsFor(pkgpath)
 	chain.Emit("Attested",
 		"id", seqid.ID(id).String(),
 		"pkgpath", pkgpath,

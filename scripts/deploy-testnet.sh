@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Deploys the registry and the demo vaults to the Onyx testnet (onyx-1).
+# Deploys the registry (bouncer/v3), the demo vaults, the Training Grounds
+# and the lending desk to the Onyx testnet (onyx-1).
 # gnokey asks for the key password once per package. Testnet only.
 set -euo pipefail
 export PATH="$HOME/go/bin:$HOME/.local/go/bin:$PATH"
@@ -13,13 +14,13 @@ cd "$(dirname "$0")/.."
 # dir pkgpath max-deposit [needs: a package that must be live first]
 PKGS=(
   "realms/p/bouncer/badge/v0 gno.land/p/$ADDR/bouncer/badge/v0 2000000ugnot"
-  "realms/r/bouncer/v2 gno.land/r/$ADDR/bouncer/v2 20000000ugnot"
+  "realms/r/bouncer/v3 gno.land/r/$ADDR/bouncer/v3 20000000ugnot"
   "demo/vault/v1 gno.land/r/$ADDR/vault/v1 5000000ugnot"
   "demo/vault/v2 gno.land/r/$ADDR/vault/v2 5000000ugnot"
   "realms/r/bouncer/grounds/b01 gno.land/r/$ADDR/bouncer/grounds/b01 5000000ugnot"
   "realms/r/bouncer/grounds/b05 gno.land/r/$ADDR/bouncer/grounds/b05 5000000ugnot"
   "realms/r/bouncer/grounds gno.land/r/$ADDR/bouncer/grounds 5000000ugnot"
-  "demo/lending/v1 gno.land/r/$ADDR/lending/v1 5000000ugnot gno.land/r/$ADDR/bouncer/v2"
+  "demo/lending/v2 gno.land/r/$ADDR/lending/v2 5000000ugnot gno.land/r/$ADDR/bouncer/v3"
 )
 
 for p in "${PKGS[@]}"; do

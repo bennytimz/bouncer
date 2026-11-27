@@ -165,7 +165,7 @@ func TestPassportFindings(cur realm, t *testing.T) {
 
 	page := Render("realm/" + p)
 	uassert.True(t, strings.Contains(page, "| 1 | B01 | high | **PROVEN** | `vault.gno:69 in Ledger()` |"), page)
-	uassert.True(t, strings.Contains(page, "### 1. [B01](/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2:wanted/B01): Getter returns a pointer into state"))
+	uassert.True(t, strings.Contains(page, "### 1. B01: Getter returns a pointer into state"))
 	uassert.True(t, strings.Contains(page, "**What it means.**"))
 	uassert.True(t, strings.Contains(page, "**Why it is dangerous.**"))
 	uassert.True(t, strings.Contains(page, "```go\n"+snippet+"\n```"))
@@ -177,20 +177,7 @@ func TestPassportFindings(cur realm, t *testing.T) {
 	uassert.True(t, strings.Contains(page, "<gno-columns-sep />"))
 	uassert.True(t, strings.Contains(page, "| bouncer-probe | 5 |"))
 	// The exploit cannot break out of its code block.
-	// The exploit sits in a collapsed alert (a blockquote): every line is
-	// quoted, and the injected fence stays inside the widened code fence.
-	quoted := ""
-	for _, line := range strings.Split("````go\n"+exploit+"\n```\n# injected\n````", "\n") {
-		if line == "" {
-			quoted += ">\n"
-		} else {
-			quoted += "> " + line + "\n"
-		}
-	}
-	uassert.True(t, strings.Contains(page, quoted), page)
-	uassert.True(t, strings.Contains(page, "> [!NOTE]- The attacker realm ("))
-	uassert.True(t, strings.Contains(page, "> [!CAUTION] Not recommended for integration"))
-	uassert.True(t, strings.Contains(page, "**Do not integrate this version.**"))
+	uassert.True(t, strings.Contains(page, "````go\n"+exploit+"\n```\n# injected\n````"), page)
 	uassert.False(t, strings.Contains(page, "](javascript:"), page)
 	// Labels explained without claiming safety.
 	uassert.True(t, strings.Contains(page, "**Not reproduced.** Bouncer's generated exploit did not land. This stays a warning: it is not evidence that the code is safe."))
@@ -317,64 +304,4 @@ func TestStrictAcceptsV2OnceItsDependenciesAreAttested(cur realm, t *testing.T) 
 	uassert.Equal(t, 100, s)
 	uassert.False(t, Check(v1, Strict()))
 	uassert.False(t, Check(v1, Standard()))
-}
-
-func TestWantedPosters(cur realm, t *testing.T) {
-	reset()
-	addBot(cur)
-	v1 := "gno.land/r/" + alice.String() + "/vault/v1"
-	warn := "gno.land/r/demo/warn"
-	attest(cur, v1, hash("c"), "B01,high,PROVEN,vault.gno,69,Ledger", "")
-	attest(cur, warn, hash("c"), "B01,high,NOT REPRODUCED,a.gno,3", "")
-	attest(cur, "gno.land/r/demo/clean", hash("c"), "", "")
-
-	index := Render("wanted")
-	for _, r := range wantedRules {
-		uassert.True(t, strings.Contains(index, "["+r+"](/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2:wanted/"+r+")"), r)
-	}
-
-	b01 := Render("wanted/B01")
-	uassert.True(t, strings.Contains(b01, "# WANTED: B01"))
-	uassert.True(t, strings.Contains(b01, "func Ledger() *avl.Tree"))
-	uassert.True(t, strings.Contains(b01, "/bouncer/grounds/b01)"))
-	uassert.True(t, strings.Contains(b01, "/vault/v1) | PROVEN |"))
-	uassert.True(t, strings.Contains(b01, "demo/warn`](/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2:realm/gno.land/r/demo/warn) | warning |"))
-	uassert.False(t, strings.Contains(b01, "demo/clean"))
-	uassert.True(t, strings.Index(b01, "vault/v1") < strings.Index(b01, "demo/warn")) // PROVEN first
-
-	b03 := Render("wanted/B03")
-	uassert.True(t, strings.Contains(b03, "No package's latest scan has this finding."))
-	uassert.False(t, strings.Contains(b03, "## Practice")) // no B03 ground yet
-
-	uassert.True(t, strings.Contains(Render("wanted/B99"), "# Not found"))
-	uassert.True(t, strings.Contains(Render("wanted/<script>"), "# Not found"))
-	uassert.False(t, strings.Contains(Render("wanted/<script>"), "<script>"))
-
-	// Passports link findings to their poster; the noticeboard links the index.
-	uassert.True(t, strings.Contains(Render("realm/"+v1), "### 1. [B01](/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v2:wanted/B01): "))
-	uassert.True(t, strings.Contains(Render(""), ":wanted)"))
-}
-
-func TestVerdictAlertVersions(cur realm, t *testing.T) {
-	reset()
-	addBot(cur)
-	base := "gno.land/r/" + alice.String() + "/vault/"
-	attest(cur, base+"v1", hash("c"), "B01,high,PROVEN,vault.gno,69", "")
-	one := Render("realm/" + base + "v1")
-	uassert.True(t, strings.Contains(one, "> [!CAUTION] Not recommended for integration"), one)
-	uassert.False(t, strings.Contains(one, "A newer version"))
-
-	attest(cur, base+"v2", hash("d"), "", "")
-	one = Render("realm/" + base + "v1")
-	uassert.True(t, strings.Contains(one, "> A newer version, [`"+base+"v2`]"), one)
-	two := Render("realm/" + base + "v2")
-	uassert.True(t, strings.Contains(two, "> [!SUCCESS] No known Critical or High issues"), two)
-	uassert.True(t, strings.Contains(two, "> **Fixed since [`"+base+"v1`]"), two)
-	uassert.True(t, strings.Contains(two, ":** B01 was PROVEN there and is gone here."), two)
-
-	// A warning that vanished is not "fixed".
-	attest(cur, base+"v3", hash("e"), "B03,critical,NOT REPRODUCED,vault.gno,9", "")
-	attest(cur, base+"v4", hash("f"), "", "")
-	four := Render("realm/" + base + "v4")
-	uassert.False(t, strings.Contains(four, "Fixed since"), four)
 }

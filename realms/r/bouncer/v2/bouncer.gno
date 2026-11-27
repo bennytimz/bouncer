@@ -27,7 +27,6 @@ var (
 	requests        = avl.NewTree() // request id -> *request
 	openByRequester = avl.NewTree() // address -> request id (one open each)
 	openRequests    = avl.NewTree() // request id -> true, open ones only
-	openByPkg       = avl.NewTree() // pkgpath -> *avl.Tree (request id -> true), open ones only
 	requestID       seqid.ID
 
 	// Attestations.
@@ -37,11 +36,8 @@ var (
 	recent        []string // pkgpaths, most recently attested first
 
 	// Disputes.
-	disputes      = avl.NewTree() // dispute id -> *dispute
-	disputesByPkg = avl.NewTree() // pkgpath -> *avl.Tree (dispute id -> true)
-	openDisputes  = avl.NewTree() // pkgpath -> int, open disputes
-	openByFiler   = avl.NewTree() // pkgpath + " " + filer -> true, open disputes
-	disputeID     seqid.ID
+	disputes  = avl.NewTree() // dispute id -> *dispute
+	disputeID seqid.ID
 
 	// Totals over the latest attestation of each package.
 	totalFindings int

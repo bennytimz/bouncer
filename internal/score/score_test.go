@@ -91,7 +91,7 @@ func TestMatchesRealm(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := filepath.Join(ws, "v1")
-	copyPkg(t, "../../realms/r/bouncer/v2", dir)
+	copyPkg(t, "../../realms/r/bouncer/v3", dir)
 	copyPkg(t, "../../realms/p/bouncer/badge/v0", filepath.Join(ws, "badge"))
 	var gnoT, want strings.Builder
 	gnoT.WriteString("package bouncer\n\nimport \"testing\"\n\nfunc TestParity(t *testing.T) {\n")

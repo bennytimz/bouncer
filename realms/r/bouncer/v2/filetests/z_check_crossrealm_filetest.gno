@@ -12,7 +12,7 @@ func main(cur realm) {
 	vault := "gno.land/r/demo/vault"
 	println("strict:", bouncer.Check(vault, bouncer.Strict()))
 	println("standard:", bouncer.Check(vault, bouncer.Standard()))
-	println("custom:", bouncer.Check(vault, bouncer.Custom(0).WithProvenMedium().WithDisputed()))
+	println("custom:", bouncer.Check(vault, bouncer.Custom(0).WithProvenMedium().WithOpenDisputes()))
 	s, ok := bouncer.Score(vault)
 	println("score:", s, ok)
 	a, ok := bouncer.Latest(vault)

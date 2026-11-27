@@ -11,7 +11,7 @@ import (
 // in realms/ scans clean with the full rule set, except the Training
 // Grounds targets, which are vulnerable on purpose (TestGroundsKeepTheirBug).
 func TestSelfScan(t *testing.T) {
-	for _, dir := range []string{"../../realms/r/bouncer/v2", "../../realms/p/bouncer/badge/v0", "../../realms/r/bouncer/grounds"} {
+	for _, dir := range []string{"../../realms/r/bouncer/v3", "../../realms/p/bouncer/badge/v0", "../../realms/r/bouncer/grounds"} {
 		pkg, err := parse.LoadDir(dir)
 		if err != nil {
 			t.Fatal(err)

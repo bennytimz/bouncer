@@ -1,6 +1,6 @@
 // Package score is the public scoring formula (CLAUDE.md §8) and the
 // integration policies, for use off-chain by bouncer gate. The registry
-// realm has the same formula and policies (realms/r/bouncer/v2/score.gno,
+// realm has the same formula and policies (realms/r/bouncer/v3/score.gno,
 // reads.gno), and that copy is authoritative; TestMatchesRealm runs both on
 // the same cases so they cannot drift.
 package score

@@ -96,6 +96,6 @@ export async function call(caller: string, func: string, args: string[], send = 
 // out the realm's reason when it is there.
 export function realmReason(e: unknown): string | null {
   const m = e instanceof Error ? e.message : String(e)
-  for (const k of ['you already have an open scan request', 'invalid package path', 'no open scan request', 'already on the hunters board', 'not broken for your address']) if (m.includes(k)) return k
+  for (const k of ['you already have an open scan request', 'invalid package path', 'no open scan request', 'already on the hunters board', 'not broken for your address', 'a dispute needs a deposit', 'a dispute needs a report that differs', 'already have an open dispute', 'no attestation to dispute']) if (m.includes(k)) return k
   return null
 }

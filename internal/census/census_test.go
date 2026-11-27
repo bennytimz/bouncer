@@ -138,7 +138,7 @@ func TestSummaryNamesNoRealm(t *testing.T) {
 
 // Arg must send exactly the keys the realm's PublishCensus requires.
 func TestArgMatchesRealmKeys(t *testing.T) {
-	src, err := os.ReadFile("../../realms/r/bouncer/v2/census.gno")
+	src, err := os.ReadFile("../../realms/r/bouncer/v3/census.gno")
 	if err != nil {
 		t.Fatal(err)
 	}

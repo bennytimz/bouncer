@@ -115,7 +115,7 @@ export default function Census() {
         ) : (
           <>Published numbers from the census report; the registry stores them on-chain from its next deploy.</>
         )}{' '}
-        Blocks {v.blocks}, rule set <code>{v.rulesetHash}</code>.
+        Blocks {v.blocks}, rule set <code>{v.rulesetHash.slice(0, 12)}</code>.
       </p>
 
       <div className="mt-14 grid grid-cols-1 gap-10 lg:grid-cols-2">

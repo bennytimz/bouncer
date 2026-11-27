@@ -101,11 +101,11 @@ jobs:
         uses: ./.github/actions/bouncer
         with:
           paths: |
-            realms/r/bouncer/v2
+            realms/r/bouncer/v3
             realms/p/bouncer/badge/v0
             realms/r/bouncer/grounds
             demo/vault/v2
-            demo/lending/v1
+            demo/lending/v2
 
       - name: Gate the vulnerable demo vault (must fail)
         id: vault-v1

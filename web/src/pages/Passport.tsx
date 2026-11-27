@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fmtDate } from '../lib/format'
 import { DISCLAIMER } from '../lib/score'
 import { useGuidance } from '../lib/queries'
@@ -26,6 +26,7 @@ import { config } from '../config'
 import { describeChanges, diffFindings, evidenceDiff, type EvidenceLine } from '../lib/diff'
 import { useAttestTxs, useDepStatuses, usePassport, useReport } from '../lib/queries'
 import { edgesOf } from '../lib/imports'
+import { adena, call, connect, realmReason, WalletError } from '../lib/wallet'
 import * as reg from '../lib/registry'
 import { DEDUCTIONS, deduction, VERDICT_TEXT } from '../lib/score'
 
@@ -124,7 +125,7 @@ export default function Passport() {
         <Versions data={data} pkgpath={pkgpath} />
         <Dependencies deps={a.deps} pkgpath={pkgpath} />
         <AttestationDetails a={a} history={data.history} pkgpath={pkgpath} />
-        <Disputes data={data} />
+        <Disputes data={data} pkgpath={pkgpath} current={current} />
         <BadgeSection pkgpath={pkgpath} />
       </article>
     </Page>
@@ -784,8 +785,11 @@ function AttestationDetails({ a, history, pkgpath }: { a: reg.Attestation; histo
   )
 }
 
-function Disputes({ data }: { data: { disputes: reg.Dispute[]; replies: reg.Reply[] } }) {
-  if (!data.disputes.length && !data.replies.length) return null
+function Disputes({ data, pkgpath, current }: { data: { disputes: reg.Dispute[]; replies: reg.Reply[] }; pkgpath: string; current: reg.Attestation }) {
+  // Filing needs registry API 3 (refundable deposit, settled by a re-scan).
+  const api = useQuery({ queryKey: ['api', config.registry], queryFn: ({ signal }) => reg.apiVersion(signal), staleTime: Infinity })
+  const canFile = (api.data ?? 0) >= 3
+  if (!data.disputes.length && !data.replies.length && !canFile) return null
   return (
     <Section id="disputes" title="Disputes and replies">
       <div className="space-y-3">
@@ -814,8 +818,112 @@ function Disputes({ data }: { data: { disputes: reg.Dispute[]; replies: reg.Repl
               {d.resolution && <p className="mt-2 text-fg-muted">Resolution: {d.resolution}</p>}
             </div>
           ))}
+        {!data.disputes.length && !data.replies.length && <p className="text-sm text-fg-muted">No disputes or author replies.</p>}
       </div>
+      {canFile && <DisputeForm pkgpath={pkgpath} current={current} />}
     </Section>
+  )
+}
+
+const HEX64 = /^[0-9a-f]{64}$/
+const DEPOSIT = '1000000ugnot'
+
+function disputeCommand(pkgpath: string, hash: string, note: string) {
+  const q = (s: string) => `'${s.replace(/'/g, `'\\''`)}'`
+  return [
+    'gnokey maketx call \\',
+    `  -pkgpath ${config.registry} \\`,
+    `  -func Dispute -args ${pkgpath} -args ${hash || '<report-hash>'} -args ${q(note || '<what differs>')} \\`,
+    `  -send ${DEPOSIT} -gas-fee 1000000ugnot -gas-wanted 10000000 \\`,
+    `  -broadcast -chainid ${config.chainId} -remote ${config.rpc} \\`,
+    '  <your-key>',
+  ].join('\n')
+}
+
+type DisputePhase = { kind: 'idle' } | { kind: 'busy' } | { kind: 'error'; message: string } | { kind: 'sent'; hash: string }
+
+function DisputeForm({ pkgpath, current }: { pkgpath: string; current: reg.Attestation }) {
+  const [hash, setHash] = useState('')
+  const [note, setNote] = useState('')
+  const [phase, setPhase] = useState<DisputePhase>({ kind: 'idle' })
+  const qc = useQueryClient()
+  const h = hash.trim().toLowerCase()
+  const noteBytes = new TextEncoder().encode(note).length
+  const problem = !HEX64.test(h)
+    ? 'The report hash is the sha256 of your report: 64 lowercase hex characters.'
+    : h === current.reportHash
+      ? 'That is the attested report itself: a dispute needs a report that differs.'
+      : noteBytes < 1 || noteBytes > 280
+        ? 'Say what differs, in 1 to 280 bytes.'
+        : null
+  const submit = async () => {
+    setPhase({ kind: 'busy' })
+    try {
+      const addr = await connect()
+      const tx = await call(addr, 'Dispute', [pkgpath, h, note], DEPOSIT)
+      setPhase({ kind: 'sent', hash: tx })
+      setTimeout(() => qc.invalidateQueries({ queryKey: ['passport'] }), 8000)
+    } catch (e) {
+      const reason = realmReason(e)
+      setPhase({ kind: 'error', message: reason ?? (e instanceof WalletError || e instanceof Error ? e.message : String(e)) })
+    }
+  }
+  return (
+    <details className="card mt-6 p-5">
+      <summary className="cursor-pointer font-medium text-fg">Dispute this result</summary>
+      <div className="mt-4 space-y-4 text-sm text-fg-muted">
+        <p>
+          Ran Bouncer on this exact source (<code className="font-mono">{current.scannerVersion}</code>, rule set{' '}
+          <code className="font-mono">{current.rulesetHash.slice(0, 12)}</code>) and got a different report? File its hash with a refundable deposit of 1 GNOT.
+          The bot re-runs the scan under the attested conditions: a different report upholds the dispute, marks the attestation <em>disputed</em> and refunds you;
+          the same report rejects it and the deposit stays. An open dispute changes no policy.
+        </p>
+        <label className="block">
+          <span className="text-fg">Your report hash</span>
+          <input
+            value={hash}
+            onChange={(e) => setHash(e.currentTarget.value)}
+            spellcheck={false}
+            className="mt-1 w-full rounded-md border border-ink-600 bg-ink-950 px-3 py-2 font-mono text-[13px] text-fg"
+            placeholder="sha256 of your report JSON"
+          />
+        </label>
+        <label className="block">
+          <span className="text-fg">What differs</span>
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.currentTarget.value)}
+            rows={3}
+            className="mt-1 w-full rounded-md border border-ink-600 bg-ink-950 px-3 py-2 text-fg"
+            placeholder="e.g. B01 at vault.gno:69 does not reproduce: Ledger() returns a copy"
+          />
+          <span className="mt-1 block text-xs text-fg-faint">{noteBytes} / 280 bytes</span>
+        </label>
+        {(hash || note) && problem && <p className="text-orange">{problem}</p>}
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            disabled={!!problem || !adena() || phase.kind === 'busy'}
+            onClick={submit}
+            className="rounded-md bg-brass-400 px-4 py-2 font-medium text-ink-950 hover:bg-brass-300 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {phase.kind === 'busy' ? 'Waiting for Adena…' : 'File with Adena (1 GNOT deposit)'}
+          </button>
+          {!adena() && <span className="text-xs">Adena is not installed: use gnokey below.</span>}
+        </div>
+        <div aria-live="polite">
+          {phase.kind === 'error' && <p className="text-red">{phase.message}</p>}
+          {phase.kind === 'sent' && <p className="text-green">Sent{phase.hash ? ` (tx ${phase.hash.slice(0, 12)}…)` : ''}. The dispute appears above once the block is in.</p>}
+        </div>
+        <div>
+          <p className="text-fg">With gnokey (a direct call: a run script cannot send the deposit)</p>
+          <pre className="mt-2 overflow-x-auto rounded-md border border-ink-700 bg-ink-950 p-3 font-mono text-[12px] text-fg">{disputeCommand(pkgpath, HEX64.test(h) ? h : '', note)}</pre>
+          <div className="mt-2">
+            <CopyButton text={disputeCommand(pkgpath, HEX64.test(h) ? h : '', note)} label="Copy command" />
+          </div>
+        </div>
+      </div>
+    </details>
   )
 }
 

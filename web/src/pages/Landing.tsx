@@ -49,10 +49,10 @@ function Later({ h, children }: { h: number; children: React.ReactNode }) {
 }
 
 const PROOF_POINTS = [
-  'Same source, same report, byte for byte',
-  '0 false alarms on all 328 Gno example packages',
-  'Enforced on-chain: a lending realm refused v1',
-  'Mainnet census published as totals only',
+  'Same code, same report, every time',
+  '0 false alarms on 328 Gno examples',
+  'Enforced on-chain with Check()',
+  'Mainnet census: totals only',
 ]
 
 function Hero() {
@@ -74,7 +74,7 @@ function Hero() {
           it against the exact source. Its verdicts are deterministic and recorded on-chain, where other realms enforce them with{' '}
           <code className="font-mono text-[0.9em] text-fg">Check()</code> before they integrate.
         </p>
-        <ul className="mt-7 grid max-w-2xl gap-x-6 gap-y-2 text-[15px] text-fg-muted sm:grid-cols-2">
+        <ul className="mt-7 grid max-w-3xl gap-x-8 gap-y-2 text-[15px] text-fg-muted sm:grid-cols-2">
           {PROOF_POINTS.map((p) => (
             <li key={p} className="flex gap-2">
               <span aria-hidden className="text-brass-400">✓</span>

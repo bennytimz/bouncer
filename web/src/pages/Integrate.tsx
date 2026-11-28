@@ -337,6 +337,9 @@ function Ci() {
   )
 }
 
+const MCP_ADD = `claude mcp add bouncer \\
+  -- bouncer mcp`
+
 function Agents() {
   const evalExpr = `Check("${config.demo.fixed}", Standard())`
   return (
@@ -352,7 +355,7 @@ function Agents() {
             <code className="font-mono">prove</code>, <code className="font-mono">check</code> (asks the live registry) and{' '}
             <code className="font-mono">rules</code>.
           </p>
-          <pre className="mt-2 overflow-x-auto rounded-md border border-ink-700 bg-ink-950 p-3 font-mono text-[12px] text-fg">claude mcp add bouncer -- bouncer mcp</pre>
+          <pre className="mt-2 overflow-x-auto rounded-md border border-ink-700 bg-ink-950 p-3 font-mono text-[12px] text-fg">{MCP_ADD}</pre>
         </div>
         <div className="card p-5">
           <h3 className="font-semibold text-fg">The skill</h3>
@@ -365,7 +368,7 @@ function Agents() {
           <p className="mt-2 text-sm text-fg-muted">
             <code className="font-mono">gno_eval</code> on {shortPath(config.registry)}:
           </p>
-          <pre className="mt-2 overflow-x-auto rounded-md border border-ink-700 bg-ink-950 p-3 font-mono text-[12px] text-fg">{evalExpr}</pre>
+          <pre className="mt-2 whitespace-pre-wrap break-all rounded-md border border-ink-700 bg-ink-950 p-3 font-mono text-[12px] text-fg">{evalExpr}</pre>
         </div>
       </div>
     </section>

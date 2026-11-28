@@ -467,10 +467,11 @@ def build():
     vo = v['01-noticeboard']
     L = 1.3
     s1 = L + vo.at('this')
+    tn, tno = L + vo.at('not'), L + vo.at('its')
     scene('01-noticeboard', L, 0.9, [
         (0, Card('title', s1)),
-        (s1, Page('landing', site('/'), Cam([(s1, 800, 394, 1560), (s1 + 4.0, 770, 335, 1300), (L + vo.dur + 0.5, 760, 318, 1240)]),
-                  [hl(L + vo.at('no'), 99, (184, 203, 660, 185))])),
+        (s1, Page('landing', site('/'), Cam([(s1, 800, 394, 1560), (tn - 0.5, 640, 470, 1150), (tno - 0.6, 760, 330, 1260), (L + vo.dur + 0.5, 760, 318, 1240)]),
+                  [hl(tn - 0.1, tno - 0.3, (178, 412, 252, 36)), hl(tno + 0.2, 99, (184, 203, 660, 185))])),
     ])
 
     # 2. The vault's source on gnoweb
@@ -591,15 +592,17 @@ def build():
     L = 0.3
     a = lambda w, n=0: L + vo.at(w, n)
     self_ = P('bouncer/v3')
-    tl, tb, tc, ts = a('and') - 0.3, a('one') - 0.3, a('the', 3) - 0.3, a('and', 1) - 0.2
+    tl, tb, tc, ts = a('and') - 0.3, a('one') - 0.3, a('the', 3) - 0.3, a('and', 2) - 0.2
     sw = a('live') - 0.4
+    tw, tag = a('with'), a('agents')
     scene('08-badge', L, 1.0, [
         (0, Page('integrate-v1', site('/integrate'), Cam([(0, 920, 560, 1300), (tl - 0.7, 920, 580, 1150), (tl + 0.4, 920, 1480, 1200), (sw, 920, 1490, 1130)]),
                  [hl(0.4, tl - 0.8, (430, 395, 985, 380)), hl(tl + 0.4, 99, (940, 1490, 452, 142), color=RED)])),
         (sw, Page('integrate-v2', site('/integrate'), Cam([(sw, 920, 1490, 1130), (tb - 0.5, 920, 1500, 1080), (tb + 0.4, 920, 1880, 1200), (tc - 0.5, 900, 1900, 1060),
-                                                          (tc + 0.4, 920, 2330, 1300), (a('agent') - 0.6, 920, 2560, 1300), (ts, 920, 2800, 1250)]),
+                                                          (tc + 0.4, 920, 2410, 1400), (tag - 0.5, 920, 2430, 1380), (tag + 0.6, 920, 3060, 1300), (ts, 920, 3080, 1250)]),
                   [hl(sw - 0.2, tb - 0.5, (940, 1490, 452, 142), color=GREEN), hl(a('line') - 0.1, tc - 0.6, (930, 1925, 474, 52)), hl(a('badge') - 0.2, tc - 0.6, (440, 1960, 270, 50), color=GREEN),
-                   hl(a('ci') - 0.2, a('agent') - 0.8, (430, 2120, 985, 440)), hl(a('agent') - 0.5, 99, (430, 2750, 985, 300))])),
+                   hl(a('ci') - 0.2, tw - 0.2, (428, 2088, 990, 636)), hl(tw, tag - 0.2, (492, 2465, 470, 26)), hl(tw, tag - 0.2, (520, 2681, 490, 26)),
+                   hl(tag + 0.4, 99, (430, 3018, 320, 206))])),
         (ts, Page('pass-self', site(f'/p/{self_}'), Cam([(ts, 800, 354, 1400), (a('one', 1) - 0.2, 620, 360, 1040), (L + vo.dur + 0.7, 600, 360, 980)]), [hl(a('one', 1) - 0.2, 99, (184, 245, 286, 220), color=GREEN)])),
     ])
 
@@ -607,12 +610,14 @@ def build():
     vo = v['09-grounds-census']
     L = 0.3
     a = lambda w, n=0: L + vo.at(w, n)
-    tcen, tend = a('we') - 0.3, a('bouncer') - 0.35
+    tpre, tcen, tend = a('precision') - 0.3, a('mainnet') - 0.4, a('bouncer') - 0.35
     end_hold = 4.6
     scene('09-grounds-census', L, end_hold, [
-        (0, Page('grounds', site('/grounds'), Cam([(0, 800, 400, 1500), (a('hunters') - 0.4, 800, 470, 1300), (tcen, 800, 560, 1250)]), [hl(a('break'), a('hunters') - 0.6, (184, 300, 1232, 215)), hl(a('hunters') - 0.2, 99, (184, 582, 1232, 190))])),
-        (tcen, Page('census', site('/census'), Cam([(tcen, 800, 380, 1450), (a('fiftyfive'), 800, 330, 1300), (a('checked') - 0.3, 760, 560, 1300), (a('totals') - 0.4, 800, 450, 1400), (tend, 800, 440, 1500)]),
-                    [hl(a('fiftyfive') - 0.1, a('checked') - 0.5, (184, 290, 1232, 140)), hl(a('checked'), a('totals') - 0.5, (184, 510, 610, 310)), hl(a('totals'), 99, (184, 290, 1232, 140))])),
+        (0, Page('grounds', site('/grounds'), Cam([(0, 800, 400, 1500), (a('hunters') - 0.4, 800, 470, 1300), (tpre, 800, 560, 1250)]), [hl(a('break'), a('hunters') - 0.6, (184, 300, 1232, 215)), hl(a('hunters') - 0.2, 99, (184, 582, 1232, 190))])),
+        (tpre, Page('method', site('/methodology#validation'), Cam([(tpre, 880, 4000, 1300), (a('zero') - 0.3, 880, 4110, 1120), (tcen, 880, 4130, 1080)]),
+                    [hl(a('zero') - 0.1, 99, (424, 4050, 912, 106))])),
+        (tcen, Page('census', site('/census'), Cam([(tcen, 800, 380, 1450), (a('fiftyfive'), 800, 340, 1300), (a('totals') - 0.4, 800, 420, 1400), (tend, 800, 440, 1500)]),
+                    [hl(a('fiftyfive') - 0.1, 99, (184, 287, 1232, 146))])),
         (tend, Card('end', vo.dur + L + end_hold - tend)),
     ])
     return segs, place, cues, T

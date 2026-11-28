@@ -96,6 +96,7 @@ const shots: Shot[] = [
   },
   { name: 'lending', url: `${GW}/r/${NS}/lending/v2`, targets: async (p) => ({ title: await sel(p, 'h1') }) },
   { name: 'grounds', url: `${SITE}/grounds`, targets: async (p) => ({ title: await sel(p, 'h1'), board: await box(p, 'Hunters board') }) },
+  { name: 'method', url: `${SITE}/methodology#evidence`, targets: async (p) => ({ title: await sel(p, 'h1'), examples: await box(p, 'Gno’s own examples.'), census: await box(p, 'Mainnet census.') }) },
   { name: 'census', url: `${SITE}/census`, targets: async (p) => ({ title: await sel(p, 'h1'), chart: await box(p, 'What was scanned') }) },
 ]
 
@@ -110,6 +111,9 @@ for (const s of shots) {
   // mount deferred sections and lazy content
   await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)) } scrollTo(0, 0) })
   await page.waitForTimeout(1500)
+  // content-visibility: auto leaves offscreen sections blank in a full-page shot
+  await page.addStyleTag({ content: '.defer, * { content-visibility: visible !important; }' })
+  await page.waitForTimeout(300)
   if (s.prep) await s.prep(page)
   await page.evaluate(() => scrollTo(0, 0))
   await page.waitForTimeout(500)

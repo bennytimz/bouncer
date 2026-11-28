@@ -1,14 +1,15 @@
 """Voice-over with edge-tts, plus word timings for the subtitles.
 
     python tools/voice.py            # writes build/audio/NN-*.mp3 and .words.json
+    python tools/voice.py 01 08      # only the lines whose names start so
 
 The text in vo/ is what the subtitles show; SAY swaps in spellings the voice
 reads better (checked by transcribing the clips back with Whisper).
 """
-import asyncio, json, pathlib, edge_tts
+import asyncio, json, pathlib, sys, edge_tts
 
 VOICE, RATE = 'en-US-AvaNeural', '-4%'
-SAY = {'GNOT': 'G-not'}
+SAY = {'GNOT': 'G-not', 'MCP': 'M. C. P.'}
 root = pathlib.Path(__file__).resolve().parent.parent
 out = root / 'build' / 'audio'
 out.mkdir(parents=True, exist_ok=True)
@@ -31,8 +32,10 @@ async def one(txt: pathlib.Path):
 
 
 async def main():
+    only = sys.argv[1:]
     for f in sorted((root / 'vo').glob('*.txt')):
-        await one(f)
+        if not only or any(f.stem.startswith(o) for o in only):
+            await one(f)
     (out / 'VOICE.txt').write_text(f'{VOICE} rate {RATE}\n')
 
 asyncio.run(main())

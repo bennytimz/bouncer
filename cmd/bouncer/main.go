@@ -30,6 +30,7 @@ commands:
   gate [flags] <dir>...            pass or fail packages against a policy (for CI)
   bot <prepare|submit|once>        the scanner bot: serve open scan requests
   census [flags]                   scan the most active realms; aggregate numbers only
+  mcp [flags]                      MCP server on stdio (tools: scan, prove, check, rules)
 `
 
 func main() {
@@ -52,6 +53,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return botCmd(args[1:], stdout, stderr)
 	case "census":
 		return censusCmd(args[1:], stdout, stderr)
+	case "mcp":
+		return mcpCmd(args[1:], os.Stdin, stdout, stderr)
 	case "-h", "-help", "--help", "help":
 		fmt.Fprint(stdout, usage)
 		return 0

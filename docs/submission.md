@@ -11,14 +11,14 @@ other link below is live and was checked on 2026-11-28.
 
 ## Tagline (under 80 characters)
 
-> Bouncer: no exploit, no claim. Proven security checks for Gno.land realms.
+> Bouncer: no exploit, no claim. Exploit-proven security verdicts for Gno.land.
 
 ## Short description (about 280 characters)
 
-> Bouncer scans Gno.land realms against the Gno security guide, proves serious
-> bugs by writing and running a working attacker realm, and records the
-> verdict on-chain. Other realms call `Check()` to refuse anything that
-> fails, before they integrate.
+> Not an AI opinion. Evidence. Bouncer scans Gno.land realms against the
+> security guide, proves serious bugs by running a generated attacker realm,
+> and records deterministic verdicts on-chain. Realms call `Check()` to
+> refuse what fails: live, a lending desk refused a proven-buggy vault.
 
 ## Long description
 
@@ -28,8 +28,25 @@ On Gno.land, realms call each other directly, and the security guide lists
 bug classes that only make sense in this model: a getter that leaks a pointer
 into state, a payment guard a `maketx run` script can bypass, a callback that
 runs with the realm's authority. A scanner that only warns produces noise
-people learn to ignore. And a realm that integrates another realm has no
-on-chain way to ask "is this safe enough for me?".
+people learn to ignore, and a model's opinion can't be checked or repeated.
+And a realm that integrates another realm has no on-chain way to ask "is
+this safe enough for me?".
+
+### Not an AI opinion. Evidence.
+
+- **Deterministic and exploit-proven.** Same source and rules, same report,
+  byte for byte. Serious findings come with an attacker realm that ran
+  against the exact source and changed its state: PROVEN, or it stays a
+  warning.
+- **Measured precision.** All 328 packages of the Gno repo's `examples/`:
+  21 findings, every one checked by hand, 0 false alarms (the false alarms
+  found while building the rules were fixed, each with a regression test).
+  Every mainnet census warning was checked by hand too.
+- **Enforced on chain.** Other realms call `Check()` and refuse what fails.
+  On the testnet a lending desk refused `vault/v1` and accepted the fixed
+  `vault/v2`, live.
+- **Responsible disclosure.** Mainnet results are published as aggregates
+  only; findings go to authors privately.
 
 ### What Bouncer does
 
@@ -38,7 +55,8 @@ One journey, live on the onyx-1 testnet:
 1. **Request.** The author asks for a scan from the web app (Adena) or the
    gnoweb Noticeboard form.
 2. **Scan.** The scanner bot (a GitHub Action) fetches the source from the
-   chain and checks it against six rules taken from the security guide.
+   chain and checks it against nine rules taken from the Gno security and
+   contract review guides.
 3. **Prove.** For bugs with a generator (B01 leaked pointers, B03
    untrusted callbacks, B05 bypassable payment guards), Bouncer writes an
    attacker realm and runs it against the exact source. If the victim's
@@ -79,12 +97,15 @@ its own scan with **100, grade A**.
   hash, since reports are deterministic.
 - **Training Grounds:** deliberately vulnerable realms to break, with a
   `Claim()` that only works after a real exploit, and a hunters board.
-- **CI gate and agent skill:** `bouncer gate` as a GitHub Action, and a
-  skill that lets coding agents check a realm before integrating it.
+- **CI and agents:** `bouncer gate` as a GitHub Action that also uploads
+  SARIF to GitHub code scanning; `bouncer mcp`, an MCP server with scan,
+  prove, check and rules tools; and an agent skill. Authors can mark an
+  intended finding with `//bouncer:ignore <rule> <reason>`: it shows on the
+  Passport as "suppressed by author", is still scored, and is never counted
+  as resolved.
 - **Checked against real code:** all 328 packages of Gno's `examples/`, and
-  a census of the 55 most active realms on mainnet (332 files). The census
-  publishes totals only and names no realm. Every first-run warning was
-  checked by hand; they were false alarms, and the rules were fixed.
+  a census of the 55 most active realms on mainnet (332 files, mean score
+  99.9, one warning), published on-chain as totals only. No realm is named.
 
 ### What we promise, and what we don't
 

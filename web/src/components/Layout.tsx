@@ -1,3 +1,4 @@
+import { fmtInt } from '../lib/format'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'wouter'
@@ -20,7 +21,7 @@ function ChainStatus() {
     <span className="hidden items-center gap-2 font-mono text-[11px] text-fg-faint lg:inline-flex" title={ok ? `Latest block on ${config.chainId}` : 'Chain status'}>
       <span aria-hidden className={`size-1.5 rounded-full ${ok ? 'bg-fg-muted' : q.isError ? 'bg-ink-500' : 'bg-ink-600'} ${ok ? 'motion-safe:animate-pulse' : ''}`} />
       {config.chainId}
-      {ok && <span>#{q.data.height.toLocaleString('en-US')}</span>}
+      {ok && <span>#{fmtInt(q.data.height)}</span>}
       {q.isError && <span>offline</span>}
     </span>
   )

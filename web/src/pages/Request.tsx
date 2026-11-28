@@ -4,7 +4,7 @@ import { Link, useLocation, useParams } from 'wouter'
 import { Page } from '../components/Layout'
 import { CopyButton, EmptyState, ErrorState, Loading, PackageLink, PageHeader, VerdictPill, shortPath } from '../components/ui'
 import { config } from '../config'
-import { fmtDate } from '../lib/format'
+import { fmtDate, fmtInt } from '../lib/format'
 import { usePackages } from '../lib/queries'
 import * as reg from '../lib/registry'
 import { qfile } from '../lib/rpc'
@@ -238,7 +238,7 @@ function Queue() {
                   #{r.id}
                 </Link>
                 <span className="font-mono text-fg">{shortPath(r.pkgPath)}</span>
-                <span className="ml-auto text-xs text-fg-faint">block {r.height.toLocaleString('en-US')}</span>
+                <span className="ml-auto text-xs text-fg-faint">block {fmtInt(r.height)}</span>
               </li>
             ))}
           </ul>
@@ -294,7 +294,7 @@ function Tracker({ id }: { id: number }) {
   return (
     <Page>
       <PageHeader eyebrow={`Scan request #${r.id}`} title={<span className="break-all font-mono text-2xl sm:text-3xl">{shortPath(r.pkgPath)}</span>}>
-        Requested at block {r.height.toLocaleString('en-US')} by <code className="font-mono text-[13px]">{r.requester.slice(0, 10)}…</code>
+        Requested at block {fmtInt(r.height)} by <code className="font-mono text-[13px]">{r.requester.slice(0, 10)}…</code>
       </PageHeader>
 
       {r.status === 'cancelled' || r.status === 'closed' ? (
@@ -326,7 +326,7 @@ function Tracker({ id }: { id: number }) {
                 </span>
                 <p className="mt-2 font-medium text-fg">{s}</p>
                 <p className="mt-1 text-xs text-fg-muted">
-                  {i === 0 && `block ${r.height.toLocaleString('en-US')}`}
+                  {i === 0 && `block ${fmtInt(r.height)}`}
                   {i === 1 && now && (pos >= 0 ? `${pos === 0 ? 'next in line' : `${pos} ahead`} · checking every 10 s` : 'checking every 10 s')}
                   {i === 2 && att.data && `attestation #${r.attestation || att.data.id} · ${fmtDate(att.data.time)}`}
                   {i === 3 && att.data && 'ready'}

@@ -209,7 +209,7 @@ function Poster({ id }: { id: string }) {
               {seen.slice(0, 20).map(({ row, finding }) => (
                 <li key={row.path}>
                   <Link to={`/p/${row.path}`} className="card flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 hover:border-ink-500">
-                    <span className="min-w-0 truncate font-mono text-sm text-fg">{shortPath(row.path)}</span>
+                    <span className="min-w-0 break-all font-mono text-sm text-fg">{shortPath(row.path)}</span>
                     <span className="font-mono text-xs text-fg-faint">
                       {finding.file}:{finding.line} in {finding.func}()
                     </span>

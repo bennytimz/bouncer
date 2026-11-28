@@ -1,3 +1,4 @@
+import { fmtInt } from '../lib/format'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'wouter'
@@ -37,7 +38,7 @@ function fromDocs(): View {
     source: 'docs',
     network: C.network,
     window: `${C.from} to ${C.date}`,
-    blocks: `${C.fromHeight.toLocaleString('en-US')} to ${C.toHeight.toLocaleString('en-US')}`,
+    blocks: `${fmtInt(C.fromHeight)} to ${fmtInt(C.toHeight)}`,
     active: C.active,
     scanned: C.realms,
     files: C.files,
@@ -61,7 +62,7 @@ function fromChain(c: OnChain): View {
     source: 'chain',
     network: c.network,
     window: `${day(c.from)} to ${day(c.to)}`,
-    blocks: `${(c.fromHeight + 1).toLocaleString('en-US')} to ${c.toHeight.toLocaleString('en-US')}`,
+    blocks: `${fmtInt(c.fromHeight + 1)} to ${fmtInt(c.toHeight)}`,
     active: c.active,
     scanned: c.scanned,
     files: c.files,
@@ -110,7 +111,7 @@ export default function Census() {
       <p className="mt-3 text-xs text-fg-faint">
         {v.source === 'chain' ? (
           <>
-            Read live from the registry’s <code>LatestCensus()</code>, published at block {v.height?.toLocaleString('en-US')}.
+            Read live from the registry’s <code>LatestCensus()</code>, published at block {v.height ? fmtInt(v.height) : ''}.
           </>
         ) : (
           <>Published numbers from the census report; the registry stores them on-chain from its next deploy.</>

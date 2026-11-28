@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { Link } from 'wouter'
 import { LabelChip, VERDICT_STYLE, VerdictIcon, shortPath } from '../components/ui'
 import { VaultStory } from '../components/VaultStory'
@@ -12,13 +13,39 @@ export default function Landing() {
     <>
       <Hero />
       <Stats />
-      <Story />
-      <Evidence />
-      <WhyGno />
-      <Journey />
-      <Cta />
+      <Later h={1100}>
+        <Story />
+      </Later>
+      <Later h={700}>
+        <Evidence />
+      </Later>
+      <Later h={800}>
+        <WhyGno />
+      </Later>
+      <Later h={700}>
+        <Journey />
+      </Later>
+      <Later h={400}>
+        <Cta />
+      </Later>
     </>
   )
+}
+
+// Sections below the fold mount once the browser is idle, each in its own
+// task, so the first paint is one small render instead of one long one.
+// A reserved height keeps the scrollbar steady until they arrive.
+function Later({ h, children }: { h: number; children: React.ReactNode }) {
+  const [on, setOn] = useState(false)
+  useEffect(() => {
+    if (!window.requestIdleCallback) {
+      const t = setTimeout(() => setOn(true), 0)
+      return () => clearTimeout(t)
+    }
+    const id = window.requestIdleCallback(() => setOn(true), { timeout: 1500 })
+    return () => window.cancelIdleCallback(id)
+  }, [])
+  return on ? <>{children}</> : <div aria-hidden style={{ height: h }} />
 }
 
 function Hero() {

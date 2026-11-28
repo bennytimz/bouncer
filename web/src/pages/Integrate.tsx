@@ -111,7 +111,7 @@ function Policies() {
       </H>
       <div className="overflow-hidden rounded-[10px] border border-ink-700">
         <table className="w-full text-left text-sm">
-          <thead className="bg-ink-900 text-xs text-fg-muted">
+          <thead className="hidden bg-ink-900 text-xs text-fg-muted sm:table-header-group">
             <tr>
               <th scope="col" className="px-4 py-3 font-medium">Policy</th>
               <th scope="col" className="px-4 py-3 font-medium">Passes when</th>
@@ -120,11 +120,11 @@ function Policies() {
           </thead>
           <tbody>
             {rows.map(([p, when, use]) => (
-              <tr key={p} className="border-t border-ink-700 align-top">
-                <td className="px-4 py-3">
-                  <code className="whitespace-pre font-mono text-[13px] text-brass-300">{p}</code>
+              <tr key={p} className="block border-ink-700 align-top first:border-t-0 sm:table-row sm:border-t [&+tr]:border-t">
+                <td className="block px-4 pt-3 sm:table-cell sm:py-3">
+                  <code className="whitespace-pre-wrap break-all font-mono text-[13px] text-brass-300 sm:whitespace-pre sm:break-normal">{p}</code>
                 </td>
-                <td className="px-4 py-3 text-fg">{when}</td>
+                <td className="block px-4 pb-3 pt-1.5 text-fg sm:table-cell sm:py-3">{when}</td>
                 <td className="hidden px-4 py-3 text-fg-muted md:table-cell">{use}</td>
               </tr>
             ))}

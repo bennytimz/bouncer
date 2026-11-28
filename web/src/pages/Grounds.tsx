@@ -1,3 +1,4 @@
+import { fmtInt } from '../lib/format'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useParams } from 'wouter'
@@ -94,7 +95,7 @@ function Overview() {
                   <span className="w-8 font-pixel text-brass-400">{i + 1}</span>
                   <code className="min-w-0 truncate font-mono text-fg">{e.hunter}</code>
                   <span className="font-pixel text-xs text-fg-muted">{e.ground}</span>
-                  <span className="ml-auto text-xs text-fg-faint">block {e.height.toLocaleString('en-US')}</span>
+                  <span className="ml-auto text-xs text-fg-faint">block {fmtInt(e.height)}</span>
                 </li>
               ))}
             </ol>
@@ -193,9 +194,9 @@ function Ground({ t }: { t: Target }) {
                   <span className="w-8 font-pixel text-brass-400">{i + 1}</span>
                   <code className="min-w-0 truncate font-mono text-fg">{h.addr}</code>
                   <span className="text-xs text-fg-muted">
-                    credited {h.credited.toLocaleString('en-US')} · {t.paidLabel} {h.paid.toLocaleString('en-US')} ugnot
+                    credited {fmtInt(h.credited)} · {t.paidLabel} {fmtInt(h.paid)} ugnot
                   </span>
-                  <span className="ml-auto text-xs text-fg-faint">block {h.height.toLocaleString('en-US')}</span>
+                  <span className="ml-auto text-xs text-fg-faint">block {fmtInt(h.height)}</span>
                 </li>
               ))}
             </ol>

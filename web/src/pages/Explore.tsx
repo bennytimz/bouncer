@@ -60,8 +60,8 @@ export default function Explore() {
         packages they import are attested too, so dependency trust stays live.
       </PageHeader>
 
-      <div className="card flex flex-col gap-4 p-4 lg:flex-row lg:items-end">
-        <label className="flex-1">
+      <div className="card grid grid-cols-2 gap-3 p-4 lg:flex lg:flex-row lg:items-end lg:gap-4">
+        <label className="col-span-2 flex-1">
           <span className="mb-1 block text-xs text-fg-muted">Search by package path</span>
           <input
             type="search"
@@ -150,7 +150,7 @@ function Row({ r }: { r: PackageRow }) {
           {a.score}
         </span>
         <span className="min-w-0">
-          <span className="block truncate font-mono text-sm text-fg group-hover:text-brass-300">{shortPath(r.path)}</span>
+          <span className="block break-all font-mono text-sm text-fg group-hover:text-brass-300 sm:truncate">{shortPath(r.path)}</span>
           <span className="mt-0.5 block text-xs text-fg-faint">
             Grade {a.grade} · #{a.id} · {fmtDate(a.time)}
             {!r.requested && ' · dependency'}

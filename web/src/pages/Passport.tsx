@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { fmtDate } from '../lib/format'
+import { fmtDate, fmtInt } from '../lib/format'
 import { DISCLAIMER } from '../lib/score'
 import { useGuidance } from '../lib/queries'
 import { parseBadge } from '../lib/badge'
@@ -88,11 +88,14 @@ export default function Passport() {
         <header>
           <p className="eyebrow">Security Passport</p>
           <h1 id="pp-title" className="mt-3 break-all font-mono text-xl font-medium text-fg sm:text-2xl">
-            {pkgpath}
+            <span className="sm:hidden" title={pkgpath}>
+              {shortPath(pkgpath)}
+            </span>
+            <span className="hidden sm:inline">{pkgpath}</span>
           </h1>
           <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-fg-muted">
             <span>
-              Attestation #{a.id} · {fmtDate(a.time)} · block {a.height.toLocaleString('en-US')}
+              Attestation #{a.id} · {fmtDate(a.time)} · block {fmtInt(a.height)}
             </span>
             <a className="link" href={gnowebPath(pkgpath)}>
               Realm on gnoweb
@@ -740,7 +743,7 @@ function AttestationDetails({ a, history, pkgpath }: { a: reg.Attestation; histo
   const txs = useAttestTxs(pkgpath)
   const tx = txs.data?.get(a.height)
   const rows: [string, React.ReactNode][] = [
-    ['Attested', `${fmtDate(a.time)} · block ${a.height.toLocaleString('en-US')}`],
+    ['Attested', `${fmtDate(a.time)} · block ${fmtInt(a.height)}`],
     ['Transaction', tx ? <Mono value={tx} copy /> : <span className="text-fg-muted">{txs.isPending ? 'looking up…' : 'not indexed yet'}</span>],
     ['Attester', <Mono value={a.attester} keep={12} copy />],
     ['Source hash', <Mono value={a.sourceHash} copy />],

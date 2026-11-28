@@ -1,0 +1,48 @@
+{
+  "package": "gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v3",
+  "source_hash": "6ac40d2d2d91ce3e8cbd0cffb55a2f967b32b7b35192a87bb7831393f9e6791f",
+  "scanner_version": "0.1.0+prove.c8da4adcd8",
+  "ruleset_hash": "32cd02dd39910620f4b5a69e7ec16447e028cbbfab98021f3f8e8854696325b5",
+  "toolchain": "v1.8.0-rc.1",
+  "files": [
+    "attest.gno",
+    "badge.gno",
+    "bouncer.gno",
+    "census.gno",
+    "deps.gno",
+    "details.gno",
+    "disputes.gno",
+    "guidance.gno",
+    "reads.gno",
+    "render.gno",
+    "replies.gno",
+    "requests.gno",
+    "score.gno",
+    "versions.gno",
+    "wanted.gno"
+  ],
+  "findings": [],
+  "dependencies": [
+    {
+      "path": "gno.land/p/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/badge/v0",
+      "direct": true
+    },
+    {
+      "path": "gno.land/p/nt/avl/v0",
+      "direct": true
+    },
+    {
+      "path": "gno.land/p/nt/markdown/sanitize/v0",
+      "direct": true
+    },
+    {
+      "path": "gno.land/p/nt/seqid/v0",
+      "direct": true
+    },
+    {
+      "path": "gno.land/p/nt/cford32/v0",
+      "direct": false
+    }
+  ],
+  "disclaimer": "A high score means Bouncer found no issues with its current rules. It is not a guarantee of safety."
+}

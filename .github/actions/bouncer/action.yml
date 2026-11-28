@@ -27,6 +27,15 @@ inputs:
   rpc:
     description: Node RPC address, for deps.
     default: https://rpc.onyx.testnets.gno.land:443
+  upload-sarif:
+    description: >-
+      Upload the findings as SARIF to GitHub code scanning, so they show on
+      the files and in the Security tab. Needs `security-events: write` in
+      the job, and code scanning enabled (free on public repos).
+    default: "true"
+  sarif-category:
+    description: Code scanning category, to keep uploads of several gate steps apart.
+    default: bouncer
   go-version:
     description: Go version used to build gno and bouncer.
     default: "1.27.4"
@@ -41,6 +50,9 @@ outputs:
   report:
     description: Path of the JSON results.
     value: ${{ steps.gate.outputs.report }}
+  sarif:
+    description: Path of the SARIF 2.1.0 findings.
+    value: ${{ steps.gate.outputs.sarif }}
 
 runs:
   using: composite
@@ -104,11 +116,21 @@ runs:
         if [ -n "$MIN_SCORE" ]; then args+=(-min-score "$MIN_SCORE"); fi
         read -r -d '' -a dirs < <(printf '%s\0' "$PATHS" | tr '\n' ' ') || true
         report="$RUNNER_TEMP/bouncer-gate.json"
+        sarif="$RUNNER_TEMP/bouncer-gate.sarif"
         echo "report=$report" >> "$GITHUB_OUTPUT"
+        echo "sarif=$sarif" >> "$GITHUB_OUTPUT"
         set +e
-        "$RUNNER_TEMP/bouncer" gate "${args[@]}" -json "$report" -q "${dirs[@]}"
+        "$RUNNER_TEMP/bouncer" gate "${args[@]}" -json "$report" -sarif "$sarif" -q "${dirs[@]}"
         code=$?
         set -e
         if [ "$code" -eq 0 ]; then echo "result=pass" >> "$GITHUB_OUTPUT"; exit 0; fi
         if [ "$code" -eq 1 ]; then echo "result=fail" >> "$GITHUB_OUTPUT"; echo "::error::Bouncer gate failed; see the job summary"; exit 1; fi
         echo "::error::bouncer gate could not run (exit $code)"; exit "$code"
+
+    - name: Upload to code scanning
+      if: always() && inputs.upload-sarif == 'true' && steps.gate.outputs.sarif != ''
+      continue-on-error: true # private repos without code scanning: the gate result still stands
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ steps.gate.outputs.sarif }}
+        category: ${{ inputs.sarif-category }}

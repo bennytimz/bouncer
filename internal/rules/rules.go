@@ -11,6 +11,7 @@ import (
 	"go/ast"
 	"go/token"
 	"sort"
+	"strings"
 
 	"github.com/bennytimz/bouncer/internal/parse"
 )
@@ -35,6 +36,11 @@ type Finding struct {
 	Fix     string `json:"fix"`
 	// Guide is the section of the Gno security guide the rule enforces.
 	Guide string `json:"guide"`
+	// Suppressed is the author's reason from a //bouncer:ignore comment
+	// on the finding's line or the line above. A suppressed finding is
+	// still reported, proved, scored and shown: it records what the author
+	// says, it does not resolve anything.
+	Suppressed string `json:"suppressed,omitempty"`
 }
 
 // Rule checks one package.
@@ -55,6 +61,7 @@ func Run(pkg *parse.Package, rs []Rule) []Finding {
 	for _, r := range rs {
 		out = append(out, r.Check(pkg)...)
 	}
+	markSuppressed(pkg, out)
 	sort.SliceStable(out, func(i, j int) bool {
 		a, b := out[i], out[j]
 		if a.File != b.File {
@@ -69,6 +76,56 @@ func Run(pkg *parse.Package, rs []Rule) []Finding {
 		return a.Rule < b.Rule
 	})
 	return out
+}
+
+// markSuppressed sets Suppressed on findings that an author comment
+// "//bouncer:ignore <RULE> <reason>" covers: the comment sits on the
+// finding's line or on the line above it, names the finding's rule, and
+// gives a reason. A comment without a reason suppresses nothing.
+func markSuppressed(pkg *parse.Package, fs []Finding) {
+	type key struct {
+		file string
+		line int
+		rule string
+	}
+	reasons := map[key]string{}
+	for _, f := range pkg.Files {
+		for _, cg := range f.AST.Comments {
+			for _, c := range cg.List {
+				rule, reason, ok := ParseIgnore(c.Text)
+				if !ok {
+					continue
+				}
+				line := pkg.Fset.Position(c.Pos()).Line
+				reasons[key{f.Name, line, rule}] = reason
+				if _, taken := reasons[key{f.Name, line + 1, rule}]; !taken {
+					reasons[key{f.Name, line + 1, rule}] = reason
+				}
+			}
+		}
+	}
+	for i := range fs {
+		if r, ok := reasons[key{fs[i].File, fs[i].Line, fs[i].Rule}]; ok {
+			fs[i].Suppressed = r
+		}
+	}
+}
+
+// ParseIgnore reads a "//bouncer:ignore B13 reason" comment (a space
+// after // is allowed). It returns the rule ID and the reason, and false
+// if the comment is not one or gives no reason.
+func ParseIgnore(comment string) (rule, reason string, ok bool) {
+	t := strings.TrimSpace(strings.TrimPrefix(comment, "//"))
+	rest, found := strings.CutPrefix(t, "bouncer:ignore ")
+	if !found {
+		return "", "", false
+	}
+	rule, reason, _ = strings.Cut(strings.TrimSpace(rest), " ")
+	reason = strings.TrimSpace(reason)
+	if len(rule) != 3 || rule[0] != 'B' || reason == "" {
+		return "", "", false
+	}
+	return rule, reason, true
 }
 
 func at(pkg *parse.Package, pos token.Pos) token.Position {

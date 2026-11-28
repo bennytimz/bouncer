@@ -14,6 +14,7 @@ import (
 	"github.com/bennytimz/bouncer/internal/prove"
 	"github.com/bennytimz/bouncer/internal/report"
 	"github.com/bennytimz/bouncer/internal/rules"
+	"github.com/bennytimz/bouncer/internal/sarif"
 )
 
 const gateUsage = `usage: bouncer gate [flags] <dir>...
@@ -40,6 +41,7 @@ func gateCmd(args []string, stdout, stderr io.Writer) int {
 	registry := fs.String("registry", defaultRegistry, "registry realm path, for -deps")
 	format := fs.String("format", "text", "stdout format: text, json or markdown")
 	jsonOut := fs.String("json", "", "also write the JSON results to this file")
+	sarifOut := fs.String("sarif", "", "also write the findings as SARIF 2.1.0 to this file (for GitHub code scanning)")
 	summary := fs.String("summary", "", "also append the Markdown summary to this file (such as $GITHUB_STEP_SUMMARY)")
 	quiet := fs.Bool("q", false, "no prover progress on stderr")
 	if err := fs.Parse(args); err != nil {
@@ -72,6 +74,7 @@ func gateCmd(args []string, stdout, stderr io.Writer) int {
 	}
 	ctx := context.Background()
 	var results []gate.Result
+	var entries []sarif.Entry
 	for _, dir := range fs.Args() {
 		pkg, err := parse.LoadDir(dir)
 		if err != nil {
@@ -114,6 +117,23 @@ func gateCmd(args []string, stdout, stderr io.Writer) int {
 			}
 		}
 		results = append(results, gate.Evaluate(pkg.Path, proved, *doProve, ds, depsOK, p))
+		for _, f := range proved {
+			e := sarif.Entry{Dir: relDir(dir), Finding: f.Finding, Label: f.Proof.Label}
+			if f.Proof.Label == report.Proven {
+				e.Attack = f.Proof.Attack
+			}
+			entries = append(entries, e)
+		}
+	}
+	if *sarifOut != "" {
+		b, err := sarif.Build(entries, prove.ToolVersion())
+		if err == nil {
+			err = os.WriteFile(*sarifOut, b, 0o644)
+		}
+		if err != nil {
+			fmt.Fprintf(stderr, "gate: %v\n", err)
+			return 2
+		}
 	}
 	md := gate.Markdown(results)
 	switch *format {

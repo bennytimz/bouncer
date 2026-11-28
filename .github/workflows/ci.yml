@@ -94,6 +94,9 @@ jobs:
   gate:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write # SARIF upload to code scanning
     steps:
       - uses: actions/checkout@v5
 
@@ -106,6 +109,8 @@ jobs:
             realms/r/bouncer/grounds
             demo/vault/v2
             demo/lending/v2
+          # Code scanning is free once the repo is public (Dec 16).
+          upload-sarif: ${{ !github.event.repository.private }}
 
       - name: Gate the vulnerable demo vault (must fail)
         id: vault-v1
@@ -113,6 +118,7 @@ jobs:
         uses: ./.github/actions/bouncer
         with:
           paths: demo/vault/v1
+          upload-sarif: "false" # vulnerable on purpose: no alerts for it
 
       - name: Require the vulnerable vault to be stopped
         env:

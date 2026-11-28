@@ -226,3 +226,74 @@ func A(cur realm) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+func TestSuppression(t *testing.T) {
+	src := `package x
+var views int
+func Render(path string) string {
+	//bouncer:ignore B11 counts views only when another realm embeds this page, on purpose
+	views++
+	return "# Hello, " + path // bouncer:ignore B13 the page shows the visitor's own text back to them
+}
+`
+	got := scanAll(t, src)
+	want := []string{
+		"B11 suppressed: counts views only when another realm embeds this page, on purpose",
+		"B13 suppressed: the page shows the visitor's own text back to them",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
+
+	for _, c := range []string{
+		"//bouncer:ignore B11",            // no reason
+		"//bouncer:ignore B13 wrong rule", // another rule
+		"//bouncer:ignoreB11 x",           // malformed
+	} {
+		src := "package x\nvar views int\nfunc Render(path string) string {\n\t" + c + "\n\tviews++\n\treturn \"\"\n}\n"
+		if got := scanAll(t, src); !reflect.DeepEqual(got, []string{"B11 open"}) {
+			t.Errorf("%q: got %q, want the finding unsuppressed", c, got)
+		}
+	}
+	// A comment two lines above covers nothing.
+	src = "package x\nvar views int\nfunc Render(path string) string {\n\t//bouncer:ignore B11 reason\n\n\tviews++\n\treturn \"\"\n}\n"
+	if got := scanAll(t, src); !reflect.DeepEqual(got, []string{"B11 open"}) {
+		t.Errorf("distant comment: got %q", got)
+	}
+}
+
+func scanAll(t *testing.T, src string) []string {
+	t.Helper()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "gnomod.toml"), []byte("module = \"gno.land/r/demo/x\"\ngno = \"0.9\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "x.gno"), []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	pkg, err := parse.LoadDir(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := []string{}
+	for _, f := range rules.Run(pkg, rules.All()) {
+		if f.Suppressed != "" {
+			out = append(out, f.Rule+" suppressed: "+f.Suppressed)
+		} else {
+			out = append(out, f.Rule+" open")
+		}
+	}
+	return out
+}
+
+func TestInfosCoverAll(t *testing.T) {
+	all := rules.All()
+	if len(all) != len(rules.Infos) {
+		t.Fatalf("%d rules, %d infos", len(all), len(rules.Infos))
+	}
+	for i, r := range all {
+		if rules.Infos[i].ID != r.ID() {
+			t.Errorf("info %d is %s, rule is %s", i, rules.Infos[i].ID, r.ID())
+		}
+	}
+}

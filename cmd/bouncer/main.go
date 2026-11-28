@@ -1,7 +1,7 @@
 // Command bouncer scans Gno packages for security issues, proves what it
 // finds, and runs the scanner bot.
 //
-//	bouncer scan [-format json|text] <dir>
+//	bouncer scan [-format json|text|sarif] <dir>
 //	bouncer gate [-policy strict|standard|custom] <dir>...
 package main
 
@@ -11,17 +11,21 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/bennytimz/bouncer/internal/parse"
 	"github.com/bennytimz/bouncer/internal/prove"
 	"github.com/bennytimz/bouncer/internal/report"
 	"github.com/bennytimz/bouncer/internal/rules"
+	"github.com/bennytimz/bouncer/internal/sarif"
 )
 
 const usage = `usage: bouncer <command> [flags]
 
 commands:
-  scan [-format json|text] <dir>   scan the Gno package in dir
+  scan [-format json|text|sarif] <dir>
+                                   scan the Gno package in dir
   prove [flags] <dir>              scan, then run generated exploits for each finding
   gate [flags] <dir>...            pass or fail packages against a policy (for CI)
   bot <prepare|submit|once>        the scanner bot: serve open scan requests
@@ -59,7 +63,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 func scan(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("scan", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	format := fs.String("format", "json", "output format: json or text")
+	format := fs.String("format", "json", "output format: json, text or sarif (SARIF 2.1.0, for GitHub code scanning)")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
@@ -88,12 +92,43 @@ func scan(args []string, stdout, stderr io.Writer) int {
 		}
 		for _, f := range rep.Findings {
 			fmt.Fprintf(stdout, "%s:%d:%d: %s [%s] %s\n  fix: %s\n", f.File, f.Line, f.Column, f.Rule, f.Severity, f.Message, f.Fix)
+			if f.Suppressed != "" {
+				fmt.Fprintf(stdout, "  suppressed by author: %s (still scored)\n", f.Suppressed)
+			}
 		}
+	case "sarif":
+		var es []sarif.Entry
+		for _, f := range rep.Findings {
+			es = append(es, sarif.Entry{Dir: relDir(fs.Arg(0)), Finding: f})
+		}
+		b, err := sarif.Build(es, rules.ScannerVersion)
+		if err != nil {
+			fmt.Fprintf(stderr, "bouncer: %v\n", err)
+			return 1
+		}
+		stdout.Write(b)
 	default:
 		fmt.Fprintf(stderr, "bouncer: unknown format %q\n", *format)
 		return 2
 	}
 	return 0
+}
+
+// relDir returns dir as a slash path relative to the working directory
+// (the repository root in CI), for SARIF locations.
+func relDir(dir string) string {
+	if abs, err := filepath.Abs(dir); err == nil {
+		if wd, err := os.Getwd(); err == nil {
+			if rel, err := filepath.Rel(wd, abs); err == nil && !strings.HasPrefix(rel, "..") {
+				dir = rel
+			}
+		}
+	}
+	dir = filepath.ToSlash(filepath.Clean(dir))
+	if dir == "." {
+		return ""
+	}
+	return dir
 }
 
 func proveCmd(args []string, stdout, stderr io.Writer) int {

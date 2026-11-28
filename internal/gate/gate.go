@@ -128,6 +128,9 @@ func (r Result) Text() string {
 			fmt.Fprintf(&b, "    exploit: %s\n", f.Proof.Attack)
 		}
 		fmt.Fprintf(&b, "    fix: %s\n", f.Fix)
+		if f.Suppressed != "" {
+			fmt.Fprintf(&b, "    suppressed by author: %s (still scored)\n", f.Suppressed)
+		}
 	}
 	for _, d := range r.Deps {
 		if d.Status != DepVerified {
@@ -166,7 +169,11 @@ func Markdown(rs []Result) string {
 		if len(r.Findings) > 0 {
 			b.WriteString("| Finding | Where | Label | Fix |\n| --- | --- | --- | --- |\n")
 			for _, f := range r.Findings {
-				fmt.Fprintf(&b, "| %s (%s) | `%s:%d` %s | %s | %s |\n", f.Rule, f.Severity, f.File, f.Line, cell(f.Func), f.Proof.Label, cell(f.Fix))
+				label := f.Proof.Label
+				if f.Suppressed != "" {
+					label += "<br>suppressed by author: " + html(cell(f.Suppressed))
+				}
+				fmt.Fprintf(&b, "| %s (%s) | `%s:%d` %s | %s | %s |\n", f.Rule, f.Severity, f.File, f.Line, cell(f.Func), label, cell(f.Fix))
 			}
 			b.WriteString("\n")
 		}

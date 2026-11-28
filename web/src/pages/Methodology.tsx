@@ -3,7 +3,7 @@ import { Link } from 'wouter'
 import { Page } from '../components/Layout'
 import { LabelChip, PageHeader, SeverityChip, VERDICT_STYLE, VerdictIcon } from '../components/ui'
 import { config } from '../config'
-import { RULE_META } from '../lib/rules'
+import { REVIEW_GUIDE, RULE_META } from '../lib/rules'
 import { DEDUCTIONS, DISCLAIMER, grade, score, verdict, VERDICT_TEXT, type ScoredFinding } from '../lib/score'
 import facts from '../snapshot/facts.json'
 
@@ -94,8 +94,12 @@ function Rules() {
         Each rule enforces a section of the{' '}
         <a className="link" href={config.guide}>
           Gno security guide
-        </a>
-        . The analysis is syntax-level, without a full type checker, and errs toward silence: when a pattern is ambiguous, the rule doesn’t flag it.
+        </a>{' '}
+        (“§”) or the{' '}
+        <a className="link" href={REVIEW_GUIDE}>
+          Gno contract review guide
+        </a>{' '}
+        (“review”). The analysis is syntax-level, without a full type checker, and errs toward silence: when a pattern is ambiguous, the rule doesn’t flag it.
       </p>
       <div className="overflow-x-auto rounded-[10px] border border-ink-700">
         <table className="w-full min-w-[560px] text-left text-sm">
@@ -287,14 +291,16 @@ function Validation() {
         </table>
       </div>
       <p>
-        <strong className="font-medium text-fg">Gno’s own examples.</strong> All 328 packages in Gno’s <code className="font-mono">examples/</code>. The scan
-        turned up three false alarms; the rules were fixed and each got a regression test. What remains are matches in the VM’s deliberately vulnerable test
-        realms.
+        <strong className="font-medium text-fg">Gno’s own examples.</strong> All 328 packages in Gno’s <code className="font-mono">examples/</code>, with all
+        nine rules: 21 findings in 14 packages, every one checked by hand and a true match, so 0 false alarms. The seven false alarms found while building
+        the rules were fixed, each with a regression test. What remains: the VM’s deliberately vulnerable test realms, and archived or tutorial realms that
+        echo the URL into their page.
       </p>
       <p>
         <strong className="font-medium text-fg">Mainnet census.</strong> The {config.census.realms} realms called on {config.census.network} in the last{' '}
         {config.census.windowDays} days ({config.census.files} files). The first run raised {config.census.firstRun.findings} warnings; every one was checked by
-        hand, all were false alarms, and the rules were fixed. The rerun: {config.census.findings} findings. The census publishes totals only and names no realm.{' '}
+        hand, all were false alarms, and the rules were fixed. The latest run, with all nine rules: {config.census.findings} finding
+        {config.census.findings === 1 ? '' : 's'}, checked by hand and real. The census publishes totals only and names no realm.{' '}
         <Link className="link" to="/census">
           The census
         </Link>
@@ -314,7 +320,11 @@ function Limits() {
   return (
     <S id="limits" title="Limits">
       <ul className="list-disc space-y-2 pl-5">
-        <li>Six rules cover part of the security guide, not all of it. No finding means none of these six patterns, nothing more.</li>
+        <li>Nine rules cover part of the security guide, not all of it. No finding means none of these nine patterns, nothing more.</li>
+        <li>
+          An author can mark a finding as intended with <code className="font-mono">//bouncer:ignore B13 reason</code>. It is never hidden and never counts as
+          resolved: it stays in the score and on the Passport, marked “suppressed by author” with the reason.
+        </li>
         <li>The analysis reads syntax, not types. It is tuned to stay quiet when unsure, so it will miss some real bugs.</li>
         <li>A NOT REPRODUCED finding may still be real: the generated exploit is one attempt, not a search.</li>
         <li>Proofs run in Gno’s test VM, where a package’s init sees an empty caller; evidence is shown as a diff so this doesn’t matter for what is proved.</li>

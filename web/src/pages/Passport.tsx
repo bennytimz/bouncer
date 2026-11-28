@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fmtDate, fmtInt } from '../lib/format'
 import { DISCLAIMER } from '../lib/score'
 import { useGuidance } from '../lib/queries'
+import { ruleMeta, rulesIn, suppression } from '../lib/rules'
 import { parseBadge } from '../lib/badge'
 import { useState } from 'react'
 import { Link, useParams } from 'wouter'
@@ -218,7 +219,7 @@ function Summary({ a, data, pkgpath }: { a: reg.Attestation; data: { versions: {
         )}
         {a.verdict === 'clear' && (
           <p>
-            Bouncer's {reg.RULES.length} rules found nothing Critical or High in this exact source.
+            Bouncer's {rulesIn(a.rulesetHash)} rules found nothing Critical or High in this exact source.
             {a.findings.length > 0 && ` ${a.findings.length} lower-severity ${a.findings.length === 1 ? 'finding is' : 'findings are'} listed below.`}
           </p>
         )}
@@ -287,7 +288,7 @@ function Findings({ a }: { a: reg.Attestation }) {
     <Section id="findings" title={`Findings (${a.findings.length})`}>
       {a.findings.length === 0 ? (
         <EmptyState title="No findings with the current rules.">
-          Bouncer checked this exact source against {reg.RULES.length} rules from the Gno security guide.
+          Bouncer checked this exact source against {rulesIn(a.rulesetHash)} rules from the Gno security guides.
         </EmptyState>
       ) : (
         <div className="space-y-8">
@@ -302,6 +303,9 @@ function Findings({ a }: { a: reg.Attestation }) {
 
 function FindingCard({ n, f }: { n: number; f: reg.Finding }) {
   const g = useGuidance(f.rule)
+  const meta = ruleMeta(f.rule)
+  const gd = g.data ?? meta?.guidance ?? null
+  const suppressed = f.snippet ? suppression(f.snippet, f.rule) : null
   const isProven = f.label === 'PROVEN'
   const location = `${f.file}:${f.line}${f.func ? ` in ${f.func}()` : ''}`
   return (
@@ -312,38 +316,44 @@ function FindingCard({ n, f }: { n: number; f: reg.Finding }) {
           <Link to={`/wanted/${f.rule}`} className="hover:text-brass-300">
             {f.rule}
           </Link>
-          {g.data && <span className="font-normal text-fg-muted"> · {g.data.title}</span>}
+          {gd && <span className="font-normal text-fg-muted"> · {gd.title}</span>}
         </h3>
         <div className="ml-auto flex items-center gap-2">
           <SeverityChip severity={f.severity} />
           <LabelChip label={f.label} />
         </div>
       </header>
+      {suppressed && (
+        <p className="border-b border-ink-700 bg-ink-900/60 px-5 py-3 text-sm text-fg-muted">
+          <span className="mr-2 rounded border border-ink-500 px-1.5 py-0.5 font-mono text-[11px] uppercase tracking-wide text-fg">Suppressed by author</span>
+          “{suppressed}” <span className="text-fg-faint">Still scored; not counted as resolved.</span>
+        </p>
+      )}
       <div className="space-y-6 p-5">
         <p className="font-mono text-sm text-fg-muted">
           {location}
-          {g.data?.guide && (
+          {gd?.guide && (
             <>
               {' · '}
-              <a className="link" href={config.guide}>
-                security guide {g.data.guide}
+              <a className="link" href={meta?.guideUrl ?? config.guide}>
+                {meta?.guideName ?? `security guide ${gd.guide}`}
               </a>
             </>
           )}
         </p>
-        {g.data && (
+        {gd && (
           <div className="grid gap-5 md:grid-cols-2 [&>*]:min-w-0">
             <div>
               <h4 className="eyebrow">What it means</h4>
-              <p className="mt-2 text-[15px] leading-relaxed text-fg">{g.data.meaning}</p>
+              <p className="mt-2 text-[15px] leading-relaxed text-fg">{gd.meaning}</p>
             </div>
             <div>
               <h4 className="eyebrow !text-red">Why it is dangerous</h4>
-              <p className="mt-2 text-[15px] leading-relaxed text-fg">{g.data.danger}</p>
+              <p className="mt-2 text-[15px] leading-relaxed text-fg">{gd.danger}</p>
             </div>
           </div>
         )}
-        {(f.snippet || g.data?.example) && (
+        {(f.snippet || gd?.example) && (
           <div className="grid gap-4 lg:grid-cols-2 [&>*]:min-w-0">
             {f.snippet && (
               <div>
@@ -353,25 +363,25 @@ function FindingCard({ n, f }: { n: number; f: reg.Finding }) {
                 <Code code={f.snippet} title={f.file} />
               </div>
             )}
-            {g.data?.example && (
+            {gd?.example && (
               <div>
                 <h4 className="mb-2 flex items-center gap-2 text-sm text-fg-muted">
                   <VerdictIcon verdict="clear" /> The fix
                 </h4>
-                <Code code={g.data.example} title="the fix" />
+                <Code code={gd.example} title="the fix" />
               </div>
             )}
           </div>
         )}
-        {g.data && (
+        {gd && (
           <div className="rounded-md border border-ink-700 bg-ink-850 p-4 text-[15px] leading-relaxed">
             <p className="text-fg">
               <strong>Fix. </strong>
-              {g.data.fix}
+              {gd.fix}
             </p>
             <p className="mt-2 text-fg-muted">
               <strong className="text-fg">Why it works. </strong>
-              {g.data.why}
+              {gd.why}
             </p>
           </div>
         )}

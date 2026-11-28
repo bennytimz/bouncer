@@ -42,7 +42,7 @@ function fromDocs(): View {
     active: C.active,
     scanned: C.realms,
     files: C.files,
-    withFindings: 0,
+    withFindings: C.withFindings,
     withProven: 0,
     criticalOrHigh: 0,
     meanScore: C.meanScore,
@@ -52,7 +52,7 @@ function fromDocs(): View {
       ['review', 0],
       ['not-recommended', 0],
     ],
-    rules: RULES.map((rule) => ({ rule, realms: 0, findings: 0, proven: 0 })),
+    rules: RULES.map((rule) => ({ rule, realms: rule === 'B13' ? 1 : 0, findings: rule === 'B13' ? 1 : 0, proven: 0 })),
     rulesetHash: C.rulesetHash,
   }
 }
@@ -127,7 +127,8 @@ export default function Census() {
           <p className="mt-3 leading-relaxed text-fg-muted">
             The first run flagged {C.firstRun.findings} findings in {C.firstRun.flagged} realms, all orange “review” warnings, none PROVEN. Before anything was
             published, each one was read by hand. All {C.firstRun.findings} were false alarms, in three shapes. The rules were fixed, each with a regression test,
-            and the rerun found nothing.
+            and the rerun found nothing. With B11, B13 and B14 added, the latest run raised {C.findings} warning{C.findings === 1 ? '' : 's'} (B13), read by hand
+            too: a real match, low impact. It goes to the realm’s author privately.
           </p>
           <div className="mt-6 grid grid-cols-2 gap-4">
             <div className="card p-5">
@@ -139,8 +140,8 @@ export default function Census() {
             </div>
             <div className="card p-5">
               <p className="text-sm text-fg-muted">After the fixes</p>
-              <p className="mt-2 font-pixel text-5xl text-fg tabular-nums">{C.findings}</p>
-              <p className="mt-1 text-xs text-fg-faint">same realms, same window</p>
+              <p className="mt-2 font-pixel text-5xl text-fg tabular-nums">0</p>
+              <p className="mt-1 text-xs text-fg-faint">same rules, same realms</p>
             </div>
           </div>
           <ul className="mt-6 space-y-3 text-sm leading-relaxed text-fg-muted">

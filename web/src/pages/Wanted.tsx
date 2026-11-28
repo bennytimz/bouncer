@@ -109,9 +109,11 @@ function Poster({ id }: { id: string }) {
       </Page>
     )
   const seen = s.by.get(r.id) ?? []
+  // Rules newer than the registry carry their guidance in the app.
+  const gd = g.data ?? r.guidance ?? null
   // The registry stores the vulnerable example from v3 on; before that, show
   // the snippet of a real sighting.
-  const bug = g.data?.vulnerable || seen.find((x) => x.finding.snippet)?.finding.snippet || ''
+  const bug = gd?.vulnerable || seen.find((x) => x.finding.snippet)?.finding.snippet || ''
 
   return (
     <Page>
@@ -135,8 +137,8 @@ function Poster({ id }: { id: string }) {
           <h1 className="mt-5 max-w-2xl text-2xl font-semibold leading-snug text-fg sm:text-3xl">{r.title}</h1>
           <p className="mt-3 max-w-2xl text-fg-muted">
             {r.catches}{' '}
-            <a className="link" href={config.guide}>
-              Security guide {r.guide}
+            <a className="link" href={r.guideUrl ?? config.guide}>
+              {r.guideName ?? `Security guide ${r.guide}`}
             </a>
             .
           </p>
@@ -148,12 +150,12 @@ function Poster({ id }: { id: string }) {
         </div>
       </header>
 
-      {g.isPending ? (
+      {g.isPending && !r.guidance ? (
         <div className="mt-10 space-y-3">
           <Skeleton className="h-6 w-1/3" />
           <Skeleton className="h-40" />
         </div>
-      ) : !g.data ? (
+      ) : !gd ? (
         <div className="card mt-10 p-6 text-sm text-fg-muted">
           The registry on {config.chainId} has no guidance for {r.id} yet; it is published with the next registry version.
         </div>
@@ -170,24 +172,24 @@ function Poster({ id }: { id: string }) {
               <h2 className="mb-3 flex items-center gap-2 text-sm font-medium text-green">
                 <span aria-hidden className="font-pixel">✓</span> The fix
               </h2>
-              <Code code={g.data.example} title="fixed" />
+              <Code code={gd.example} title="fixed" />
             </div>
           </section>
 
           <section className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2" aria-label="Explanation">
             <div className="card p-6">
               <h2 className="eyebrow">What it means</h2>
-              <p className="mt-3 leading-relaxed text-fg">{g.data.meaning}</p>
+              <p className="mt-3 leading-relaxed text-fg">{gd.meaning}</p>
             </div>
             <div className="card border-red/40 bg-red-tint p-6">
               <h2 className="eyebrow !text-red">Why it is dangerous</h2>
-              <p className="mt-3 leading-relaxed text-fg">{g.data.danger}</p>
+              <p className="mt-3 leading-relaxed text-fg">{gd.danger}</p>
             </div>
             <div className="card border-green/40 bg-green-tint p-6 md:col-span-2">
               <h2 className="eyebrow !text-green">The fix</h2>
-              <p className="mt-3 leading-relaxed text-fg">{g.data.fix}</p>
+              <p className="mt-3 leading-relaxed text-fg">{gd.fix}</p>
               <p className="mt-3 leading-relaxed text-fg-muted">
-                <strong className="font-medium text-fg">Why it works.</strong> {g.data.why}
+                <strong className="font-medium text-fg">Why it works.</strong> {gd.why}
               </p>
             </div>
           </section>

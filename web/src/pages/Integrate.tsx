@@ -303,6 +303,9 @@ on: [push, pull_request]
 jobs:
   gate:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # findings in GitHub code scanning
     steps:
       - uses: actions/checkout@v4
       - uses: bennytimz/bouncer/.github/actions/bouncer@main
@@ -310,18 +313,25 @@ jobs:
           paths: r/myrealm
           policy: standard   # standard | strict | custom
           prove: true        # run the generated exploits
-          deps: true         # check dependency trust on ${config.chainId}`
+          deps: true         # check dependency trust on ${config.chainId}
+          upload-sarif: true # SARIF 2.1.0 to code scanning (default)`
 
 function Ci() {
   return (
     <section aria-labelledby="ci">
-      <H id="ci" sub="Run the same scan, proofs and score in your own CI before you deploy. The job fails if the policy fails, and its summary shows the exploit and the evidence.">
+      <H id="ci" sub="Run the same scan, proofs and score in your own CI before you deploy. The job fails if the policy fails, its summary shows the exploit and the evidence, and the findings land in GitHub code scanning as SARIF.">
         CI gate
       </H>
       <Code code={WORKFLOW} lang="text" title=".github/workflows/bouncer.yml" />
       <p className="mt-4 text-sm text-fg-muted">
         Or locally: <code className="font-mono text-fg">bouncer gate -policy standard ./r/myrealm</code> exits 0 on pass, 1 on fail, 2 on error.{' '}
-        <code className="font-mono text-fg">bouncer scan</code> and <code className="font-mono text-fg">bouncer prove</code> run the steps on their own.
+        <code className="font-mono text-fg">bouncer scan</code> and <code className="font-mono text-fg">bouncer prove</code> run the steps on their own;{' '}
+        <code className="font-mono text-fg">bouncer scan -format sarif</code> writes SARIF 2.1.0 for any code scanning tool.
+      </p>
+      <p className="mt-3 text-sm text-fg-muted">
+        A finding you mean to keep? Say why on its line: <code className="font-mono text-fg">//bouncer:ignore B13 shows the visitor their own text</code>. It
+        stays in the report, the score and the Passport, marked “suppressed by author”, and code scanning files it as suppressed. It is never hidden and never
+        counted as resolved.
       </p>
     </section>
   )
@@ -331,10 +341,19 @@ function Agents() {
   const evalExpr = `Check("${config.demo.fixed}", Standard())`
   return (
     <section aria-labelledby="agents">
-      <H id="agents" sub="Coding agents can check a realm before they wire it in. The Bouncer skill teaches an agent the labels, the gate and the fix loop; with gnomcp it reads verdicts straight from the chain.">
+      <H id="agents" sub="Coding agents get the same deterministic findings and PROVEN exploits as the CLI, and can check a realm before they wire it in.">
         Coding agents
       </H>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <div className="card min-w-0 p-5">
+          <h3 className="font-semibold text-fg">MCP server</h3>
+          <p className="mt-2 text-sm text-fg-muted">
+            <code className="font-mono">bouncer mcp</code> speaks the Model Context Protocol on stdio. Tools: <code className="font-mono">scan</code>,{' '}
+            <code className="font-mono">prove</code>, <code className="font-mono">check</code> (asks the live registry) and{' '}
+            <code className="font-mono">rules</code>.
+          </p>
+          <pre className="mt-2 overflow-x-auto rounded-md border border-ink-700 bg-ink-950 p-3 font-mono text-[12px] text-fg">claude mcp add bouncer -- bouncer mcp</pre>
+        </div>
         <div className="card p-5">
           <h3 className="font-semibold text-fg">The skill</h3>
           <p className="mt-2 text-sm text-fg-muted">

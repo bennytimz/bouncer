@@ -48,6 +48,13 @@ function Later({ h, children }: { h: number; children: React.ReactNode }) {
   return on ? <>{children}</> : <div aria-hidden style={{ height: h }} />
 }
 
+const PROOF_POINTS = [
+  'Same source, same report, byte for byte',
+  '0 false alarms on all 328 Gno example packages',
+  'Enforced on-chain: a lending realm refused v1',
+  'Mainnet census published as totals only',
+]
+
 function Hero() {
   return (
     <section className="relative overflow-hidden border-b border-ink-700">
@@ -55,16 +62,26 @@ function Hero() {
       <div aria-hidden className="pixel-grid absolute inset-0" />
       <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-4 pb-20 pt-16 sm:px-6 sm:pt-24 lg:grid-cols-[1.25fr_1fr] lg:pb-28">
         <div>
-        <p className="eyebrow">Security checks for Gno.land realms · live on {config.chainId}</p>
+        <p className="eyebrow">Exploit-proven security for Gno.land realms · live on {config.chainId}</p>
         <h1 className="mt-6 max-w-4xl font-pixel text-[44px] leading-[1.02] tracking-tight text-fg sm:text-7xl lg:text-[88px]">
           No exploit,
           <br />
           <span className="text-brass-400">no claim.</span>
         </h1>
         <p className="mt-8 max-w-2xl text-lg leading-relaxed text-fg-muted">
-          Bouncer checks a realm against the Gno security guide, then tries to <strong className="font-medium text-fg">break it</strong>: it writes an attacker realm and runs
-          it against the exact source. What it proves, it records on-chain, where any other realm can check it before it integrates.
+          <strong className="font-semibold text-fg">Not an AI opinion. Evidence.</strong> Bouncer checks a realm against the Gno security guide, then tries to{' '}
+          <strong className="font-medium text-fg">break it</strong>: it writes an attacker realm and runs
+          it against the exact source. Its verdicts are deterministic and recorded on-chain, where other realms enforce them with{' '}
+          <code className="font-mono text-[0.9em] text-fg">Check()</code> before they integrate.
         </p>
+        <ul className="mt-7 grid max-w-2xl gap-x-6 gap-y-2 text-[15px] text-fg-muted sm:grid-cols-2">
+          {PROOF_POINTS.map((p) => (
+            <li key={p} className="flex gap-2">
+              <span aria-hidden className="text-brass-400">✓</span>
+              <span>{p}</span>
+            </li>
+          ))}
+        </ul>
         <div className="mt-10 flex flex-wrap gap-3">
           <Link to="/explore" className="rounded-md bg-brass-400 px-5 py-3 font-medium text-ink-950 transition-colors hover:bg-brass-300">
             Explore Passports
@@ -176,7 +193,8 @@ function Evidence() {
     <section className="defer border-y border-ink-700 bg-ink-900/40">
       <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6">
         <SectionHead eyebrow="Evidence, not opinion" title="Three labels. One promise.">
-          Static analysis guesses. Bouncer separates what it guessed from what it proved, and says which is which, every time.
+          A pattern match is a guess, and an opinion can’t be re-run. Bouncer separates what it matched from what it proved, says which is which every time,
+          and gives the same answer for the same code.
         </SectionHead>
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           <LabelCard label="PROVEN" title="The exploit ran." body="Bouncer’s attacker realm changed the victim’s state without authority. The Passport carries the attacker source and the state before and after." />
@@ -248,7 +266,7 @@ function WhyGno() {
 
 const JOURNEY = [
   ['Request', 'The author asks for a scan from a form, signed with their wallet.'],
-  ['Scan', 'The bot fetches the source from the chain and checks it against six rules from the security guide.'],
+  ['Scan', 'The bot fetches the source from the chain and checks it against nine rules from the Gno security guides.'],
   ['Prove', 'For bugs it can exploit, it writes an attacker realm and runs it in Gno’s test VM.'],
   ['Passport', 'Each finding gets its meaning, danger, fix and proof on a public page.'],
   ['Attest', 'The registry stores the result and computes the score itself. Fixes get scanned again.'],

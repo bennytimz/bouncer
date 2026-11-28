@@ -2,15 +2,28 @@
 
 **No exploit, no claim.**
 
-Bouncer is a security scanner for Gno.land realms. It does three things:
+Bouncer is a security scanner for Gno.land realms. It checks code against
+the Gno core team's
+[security guide](https://docs.gno.land/resources/gno-security-guide), proves
+serious bugs with a working attacker realm, and records the verdict on chain.
 
-- **Checks code** against the Gno core team's
-  [security guide](https://docs.gno.land/resources/gno-security-guide).
-- **Proves serious bugs.** It writes an attacker realm and runs it against the
-  target, so a reported bug comes with code that triggers it.
-- **Records the verdict on chain.** Other realms read it before they integrate
-  a package: a lending desk can refuse a vault whose bug is proven, in one
-  line of Gno.
+**Not an AI opinion. Evidence.**
+
+- **Deterministic, exploit-proven verdicts.** The same source and rule set
+  give the same report, byte for byte. For the serious rules, Bouncer writes
+  an attacker realm and runs it against the target: a finding labelled
+  PROVEN ships with the exploit and the victim's state before and after. No
+  model guesses, no pattern warning dressed up as a verdict.
+- **Measured precision.** Every finding in all 328 packages of the Gno
+  repo's `examples/` was checked by hand: 21 findings, all true matches,
+  0 false alarms. Every warning from the mainnet census was checked by hand
+  too. The false alarms found while building the rules were fixed, each
+  with a regression test ([docs/verification.md](docs/verification.md)).
+- **Enforced on chain.** Other realms call `Check(pkgpath, policy)` before
+  they integrate. On the testnet, the lending desk refused `vault/v1` (bug
+  PROVEN, 75 / B) and accepted the fixed `vault/v2`, live.
+- **Responsible disclosure.** Mainnet results are published as aggregates
+  only. Findings on a live realm go to its author privately.
 
 > A high score means Bouncer found no issues with its current rules. It is not a guarantee of safety.
 
@@ -78,10 +91,23 @@ reported behaviour under the tested conditions.
 | B04 | A crossing function reads its caller from `unsafe.PreviousRealm()`, skipping the frame check that `cur.Previous()` gets. | §5.8 | Medium | static |
 | B08 | A `realm` value is stored in state. It can't be persisted, so the function always panics. | §5.7 | Medium | static |
 | B10 | Imports `gno.land/r/tests/vm/test20`, whose ledger anyone can mint from. | §4 | Critical | static |
+| B11 | `Render` writes package state. Page views run it as a query and throw the write away, while any realm can call it in a transaction and have the write saved with no authority check. | Render is a read | Medium | static |
+| B13 | `Render` puts text from its URL path into the Markdown raw, so a crafted link adds headings, links or images to the realm's own page. | [review §10](https://docs.gno.land/resources/gno-ai-contract-review) | Medium | static |
+| B14 | A crossing function walks every entry of an avl tree that any caller can grow, so enough entries push it past the gas limit for good. | [review §11](https://docs.gno.land/resources/gno-ai-contract-review) | Medium | static |
+
+"review" is the Gno contract review guide; "§" sections are the security
+guide.
 
 Rules work on syntax and stay narrow on purpose. When a rule is unsure, it
-does not flag. Each rule's doc comment (`internal/rules/b0N.go`) lists its
+does not flag. Each rule's doc comment (`internal/rules/bNN.go`) lists its
 known limits.
+
+**Suppressions.** An author who decides a finding is intended can say so on
+the line, or the line above: `//bouncer:ignore B13 <reason>`. The finding
+is never hidden and never counts as resolved: it stays in the report, the
+score and the Passport, marked "suppressed by author" with the reason (the
+Passport's code snippet carries the comment). SARIF output marks it as
+suppressed, so GitHub code scanning files it away.
 
 ### Score, grade, verdict
 
@@ -171,6 +197,7 @@ go install github.com/bennytimz/bouncer/cmd/bouncer@latest
 bouncer scan -format text ./my/realm   # static findings
 bouncer prove ./my/realm > proof.json  # run generated exploits
 bouncer gate ./my/realm                # pass or fail against a policy; exit 0 / 1 / 2
+bouncer scan -format sarif ./my/realm  # SARIF 2.1.0, for GitHub code scanning
 ```
 
 `bouncer gate` flags:
@@ -183,6 +210,7 @@ bouncer gate ./my/realm                # pass or fail against a policy; exit 0 /
 | `-deps` | check dependency trust against the registry |
 | `-format json\|markdown` | output format |
 | `-summary $GITHUB_STEP_SUMMARY` | also write the Markdown summary to a file |
+| `-sarif file` | also write the findings, with their labels, as SARIF 2.1.0 |
 
 ### Gate pull requests (GitHub Action)
 
@@ -202,7 +230,19 @@ shows each finding with its fix, and for PROVEN ones the exploit and the
 before/after evidence. This repo gates its own realms with it, and checks
 that the vulnerable demo vault is stopped (`.github/workflows/ci.yml`).
 
+The action also uploads the findings as SARIF to GitHub code scanning, so
+they appear on the lines in pull requests and in the Security tab (give the
+job `permissions: security-events: write`; code scanning is free on public
+repos). Set `upload-sarif: "false"` to skip it; the `sarif` output is the
+file's path either way.
+
 ### With an AI agent
+
+`bouncer mcp` is a Model Context Protocol server on stdio. Add it to any
+MCP client, for Claude Code: `claude mcp add bouncer -- bouncer mcp`. Its
+tools: `scan` and `prove` (a local package directory), `check` (a deployed
+package and a policy, asked of the live registry) and `rules`. The agent
+gets the same deterministic findings and PROVEN exploits as the CLI.
 
 [`skills/bouncer/SKILL.md`](skills/bouncer/SKILL.md) is an agent skill for
 Claude Code, Gemini or Codex. It covers the scan, fix and re-check loop, and
@@ -253,14 +293,18 @@ TestCorpusProven`); CI fails if it does not match the code.
 The generators never reuse the hand-written spike tests in the corpus. The
 scanner's output must also match `corpus/<rule>/expected.json` byte for byte.
 
-Scanned all 328 packages in Gno's examples/: no findings outside the VM's
-deliberately vulnerable test realms. The scan, and the three false alarms it
-turned up and we fixed, are in [docs/verification.md](docs/verification.md).
+Scanned all 328 packages in the Gno repo's `examples/` (onyx release) with
+all nine rules: 21 findings in 14 packages, every one checked by hand and a
+true match, 0 false alarms. Most are in the VM's deliberately vulnerable
+test realms and in archived or tutorial realms that echo the URL into their
+page (the docs' own "Hello, path" example among them). The seven false
+alarms found on the way were fixed, each with a regression test:
+[docs/verification.md](docs/verification.md).
 
-Mainnet census (2026-11-25): all 55 realms called on `gnoland-1` in the last
-30 days, 332 files: no findings. The first run flagged 8 findings in 5
-realms; we checked each by hand, all were false alarms, and the rules were
-fixed. Aggregate numbers and the three false-alarm shapes are in
+Mainnet census (2026-11-28): the 55 most active realms on `gnoland-1` over
+30 days, 332 files: 1 finding (a B13 warning) in 1 realm, mean score 99.9,
+published on chain (`:census`). Every warning was checked by hand; the first
+runs' false alarms were fixed in the rules. Aggregate numbers only, in
 [docs/census.md](docs/census.md); no realm is named.
 
 ## Repository

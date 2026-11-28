@@ -263,3 +263,33 @@ are tested on real output from a broken-and-claimed gnodev run
 | B03 ×1 | `r/tests/vm` `ExecSwitchRlm` (tests.gno:130) | Passes this realm's own `cur` to a caller-supplied callback: a `/p/` function handed it runs with, and holds, the realm's authority (§3C). |
 
 No finding in any package outside the VM test realms. This measures false alarms only: there is no ground truth for what the examples *should* contain, so it says nothing about missed bugs.
+
+## Scan of the examples with B11, B13 and B14 (2026-11-28)
+
+Same 328 packages (onyx `fc79041f4`), all nine rules. Every new finding was
+checked by hand against the source.
+
+**First pass: 11 new findings. Four were false alarms, all fixed, each
+reduced to its shape in `TestExamplesFalseAlarmsRenderRules`:**
+
+| Finding | Why it was wrong | Fix |
+| --- | --- | --- |
+| B13 `archive/keystore` `Render` | A closure parameter `key` in one switch case was taken for the tainted path segment `key := args[2]` of another case: taint followed names, not variables. | B13 re-parses the file with Go's object resolution and tracks taint per declared variable. |
+| B13 `docs/registry` `Render` | The segment only reaches the page through `sanitize.InlineText(name)`, but `name` appearing anywhere in a return made it an "output variable". | Output variables are only those returned directly or in a `+` chain (or `b` in `b.String()`). |
+| B13 `demo/math_eval` `Render` | The path is echoed only after `evalint32.Parse(p)` succeeded, with `if err != nil { return }`: digits and operators, no Markdown. | A value passed to a call whose error Render checks is treated as validated. |
+| B14 `sys/validators/v0` `AssertGenesisValopersConsistent` | The tree it walks is grown only by `NotifyValoperChanged`, which authenticates its caller in a helper (`assertValopersCaller(0, cur)`). | Growth in a function that hands its realm to a same-package helper is not counted. |
+
+**Second pass: 7 new findings in 7 packages, all true matches.** With the
+14 earlier ones: **21 findings in 14 packages, 0 false alarms.**
+
+| Rule | Where | Notes |
+| --- | --- | --- |
+| B13 | `docs/hello` (hello.gno:10) | `"# Hello, " + path`: the very shape the review guide's §10 marks WRONG. |
+| B13 | `tests/vm/deep/very/deep` (render.gno:8) | `"hi " + path`, a VM test realm. |
+| B13 | `archive/echo` (echo.gno:12) | Returns the path as is, on purpose ("test forbidden characters, for pentesting"). |
+| B13 | `archive/boards`, `archive/groups` (render.gno) | "does not exist: " + the URL segment. Archived (quarantined) realms. |
+| B13 | one more realm, also deployed on mainnet | Its error page echoes a URL segment unescaped. Low impact. Not named here, as it is live on mainnet (it is the census's one finding); it goes to its authors privately. |
+| B11 | `miko/calculator` (calculator.gno:216) | `Render` assigns the package variable `displayVal`; a quarantined realm. |
+
+As before, this measures false alarms only: there is no ground truth for
+what the examples should contain, so it says nothing about missed bugs.

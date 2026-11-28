@@ -9,18 +9,18 @@ privately.
 The target was the top 100 realms by activity. Only 55 realms had any
 successful call in the 30-day window, so all 55 were scanned.
 
-## Result: census of the 55 most active realms on gnoland-1 (2026-11-28)
+## Census of the 55 most active realms on gnoland-1
 
-Activity: successful transactions calling the realm, blocks 1136685 to 1873361 (2026-10-28 to 2026-11-27). 55 realms had any call in that window.
+Activity: successful transactions calling the realm, blocks 1139719 to 1876537 (2026-10-28 to 2026-11-28). 55 realms had any call in that window.
 
 | | |
 | --- | --- |
 | Realms scanned | 55 (0 unavailable) |
 | Files scanned | 332 |
-| Realms with any finding | 0 |
+| Realms with any finding | 1 |
 | Realms with a Critical or High finding | 0 |
 | Realms with a PROVEN finding | 0 |
-| Mean score | 100.0 |
+| Mean score | 99.9 |
 
 | Grade | A | B | C | D | F |
 | --- | --- | --- | --- | --- | --- |
@@ -40,14 +40,22 @@ Activity: successful transactions calling the realm, blocks 1136685 to 1873361 (
 | B05 | 0 | 0 | 0 |
 | B08 | 0 | 0 | 0 |
 | B10 | 0 | 0 | 0 |
+| B11 | 0 | 0 | 0 |
+| B13 | 1 | 1 | 0 |
+| B14 | 0 | 0 | 0 |
 
-Scanner rule set `75942b5d4f00`.
+Scanner rule set `e897a8b68d66`.
 
 > Aggregate numbers only: Bouncer does not name realms in the census. Findings go to each realm's author privately. A realm without findings is not proven safe; scores here leave out dependencies.
 
-This is the census published on the registry (`bouncer/v3`, `LatestCensus()`).
-The previous run (2026-11-25, blocks 1086254 to 1822769) gave the same
-result on 55 realms and 343 files; 54 realms are in both windows.
+This is the census published on the registry (`bouncer/v3`, `LatestCensus()`,
+published 2026-11-28 by `.github/workflows/census.yml`), run with all nine
+rules including B11, B13 and B14. The one finding is a B13 static warning:
+a realm's error page writes a URL segment into its Markdown unescaped. It was
+checked by hand against the source and is a true match (low impact: an
+attacker-crafted link can add text or a link to that page); it goes to the
+realm's author privately. The earlier runs with six rules (2026-11-25 and
+2026-11-28, 55 realms each) found nothing.
 
 ## First run: every finding checked by hand
 
@@ -65,7 +73,7 @@ code):
 | B03 | 2 | An upgrade registry's `RegisterInitializer`: the callback is wrapped in a closure and called later, behind the registry's own check that the caller lives under the realm's path. | Calls inside a function literal are not counted (listed as a known limit in the rule's doc comment). |
 
 The fixes found nothing new or lost on the 328 packages of Gno's
-`examples/` (same 14 findings, all in the VM's test realms). No realm got a
+`examples/` (same 14 findings at the time, all in the VM's test realms). No realm got a
 private note: there was no real finding to report.
 
 ## How to rerun
@@ -74,4 +82,6 @@ private note: there was no real finding to report.
 bouncer census -out census.json -markdown census.md -private census-private/results.json
 bouncer census args census.json      # arguments for PublishCensus
 bash scripts/publish-census.sh census.json  # attester key; registry bouncer/v3
+# or commit it as docs/census-summary.json and run the census workflow (bot key from secrets):
+gh workflow run census.yml
 ```

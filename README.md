@@ -35,7 +35,7 @@ the Gno.land team.
 | What | Where |
 | --- | --- |
 | **Web app**: Passports, Explorer, the vault story | **https://bouncer-scan.vercel.app** |
-| Demo video (2:32, voice-over, subtitles) | YouTube link added with the submission; scenes and how it was made: [`demo/video/script.md`](demo/video/script.md) |
+| Demo video (2:45, voice-over, subtitles) | YouTube link added with the submission; scenes and how it was made: [`demo/video/script.md`](demo/video/script.md) |
 | Registry: Noticeboard, Passports, `Check()`, `Badge()` | [`r/…/bouncer/v3`](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v3) |
 | Demo vault with a proven bug (v1) | [Passport](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v3:realm/gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1) · [realm](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v1) |
 | The fixed vault (v2) | [Passport](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v3:realm/gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v2) · [realm](https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/vault/v2) |

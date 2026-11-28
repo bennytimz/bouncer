@@ -11,7 +11,7 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 
 ---
 
-## Status (keep this current; last updated 2026-11-28, final)
+## Status (keep this current; last updated 2026-11-28, final, after the contrast pass)
 
 ### Done (all on `main`)
 - **Scanner** (`bouncer scan`): loader, B01 and B05, corpus check against `expected.json`, self-scan test.
@@ -108,6 +108,15 @@ Registry deploy: **`bouncer/v2`** (policies + dependency trust, code at `2dabb23
 - M4 done (2026-11-28, `404f958`): every page reviewed at 1440 and 412 px; phone fixes (short Passport title, Explore filter grid and wrapping paths, stacked policy table, Wanted paths); first render lighter (snapshot paints first and the live refresh runs when idle, landing sections below the fold mount in idle tasks, Intl-free formatting). 52 e2e + 28 unit green, a11y/best-practices/SEO 100. Lighthouse performance on this WSL box swings 25-99 between runs of the same URL (even /about), so it is not a usable signal here; PageSpeed Insights (Google's servers) had no keyless quota left on 2026-11-28: re-measure there (pagespeed.web.dev) when convenient.
 - Demo video done: `demo/video/bouncer-demo.mp4` (gitignored, Benny uploads it) + `bouncer-demo.srt`; tools in `demo/video/tools` (voice, capture, render, music, mix), how-to in `demo/video/script.md`, music licence `MUSIC.md`.
 - Submission prep done: `docs/submission.md` final (YouTube link placeholder `YOUTUBE_LINK_HERE` only), `docs/go-public.md` is a standalone Dec 16 checklist with commands (`web/scripts/check-reports.ts` checks report hashes; all 11 matched via the GitHub API on 2026-11-28), bot schedule pre-written (commented) in `bot.yml`.
+- **Contrast pass (2026-11-28, Benny's last brief):** "Not an AI opinion. Evidence." everywhere (landing hero + proof points, README intro, `docs/submission.md`, video). Never name or criticise the other Gnome Tavern scanners.
+  - **Rules B11, B13, B14** (static, Medium): B11 `Render` writes package state (spike filetest: another realm's three `Render` calls leave the victim's counter at 3); B13 `Render` writes text from its path unescaped (contract review guide §10; taint per declared variable via object resolution); B14 an exported crossing function walks a whole avl tree that an ungated crossing function grows (review §11). Corpus vulnerable/safe/unseen each.
+  - **Examples rescan:** 21 findings in 14 packages, all true, 0 false alarms; 4 false alarms fixed on the way (`TestExamplesFalseAlarmsRenderRules`; `docs/verification.md`). One true B13 is in a realm also live on mainnet: not named anywhere; it is the census's one finding. **Benny: tell its authors privately if you want to** (details in `census-private/`, gitignored).
+  - **Census rerun** with nine rules: 55 realms, 332 files, 1 B13 warning (hand-checked, real, low impact), mean 99.9. Republished on v3 by `.github/workflows/census.yml` (bot key from secrets; summary committed as `docs/census-summary.json`, aggregate only).
+  - **Suppressions** `//bouncer:ignore <RULE> <reason>` (line or line above; reason required): still scored and shown, never resolved; gate/CLI print "suppressed by author"; SARIF `suppressions`; the web Passport reads it from the snippet.
+  - **SARIF 2.1.0:** `bouncer scan -format sarif`, `bouncer gate -sarif file`; the action uploads to code scanning (`upload-sarif`, default true, `continue-on-error`); `ci.yml` uploads only once the repo is public. Validated against the official schema.
+  - **`bouncer mcp`:** stdio MCP server (2025-06-18), tools scan, prove, check (live `Check()` + `Score()` via qeval, pkgpath validated), rules. Skill and README mention it.
+  - **Bouncer re-attested** with all nine rules: request 5 (`.github/workflows/request.yml`, bot key) → attestation 12, 100 / A.
+  - Site redeployed: nine rules, posters for B11/B13/B14 (guidance held in `web/src/lib/rules.ts` since v3 predates them), Passport says how many rules each attestation ran (`rulesIn`), suppression mark, SARIF/MCP on Integrate. 31 unit + 54 e2e green.
 - **Remaining, Benny only:** upload the video (YouTube) and put the link in `docs/submission.md`; Dec 16: `docs/go-public.md`; Dec 17: submit on DoraHacks with `docs/submission.md`. The repo stays private and the bot manual until Dec 16.
 
 ---

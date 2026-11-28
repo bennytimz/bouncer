@@ -18,7 +18,15 @@ mapfile -t ARGS < <(go run ./cmd/bouncer census args "$SUMMARY")
 CALL=()
 for a in "${ARGS[@]}"; do CALL+=(-args "$a"); done
 
-gnokey maketx call -pkgpath "$REGISTRY" -func PublishCensus "${CALL[@]}" \
-  -gas-fee 1000000ugnot -gas-wanted 50000000 \
-  -broadcast -chainid "$CHAIN" -remote "$REMOTE" "$KEY"
+HOMEARG=()
+[[ -n ${GNOKEY_HOME:-} ]] && HOMEARG=(-home "$GNOKEY_HOME")
+if [[ -n ${BOUNCER_KEY_PASSWORD:-} ]]; then # CI (.github/workflows/census.yml)
+  printf '%s\n' "$BOUNCER_KEY_PASSWORD" | gnokey maketx call -pkgpath "$REGISTRY" -func PublishCensus "${CALL[@]}" \
+    -gas-fee 1000000ugnot -gas-wanted 50000000 -insecure-password-stdin "${HOMEARG[@]}" \
+    -broadcast -chainid "$CHAIN" -remote "$REMOTE" "$KEY"
+else
+  gnokey maketx call -pkgpath "$REGISTRY" -func PublishCensus "${CALL[@]}" \
+    -gas-fee 1000000ugnot -gas-wanted 50000000 "${HOMEARG[@]}" \
+    -broadcast -chainid "$CHAIN" -remote "$REMOTE" "$KEY"
+fi
 echo "Census page: https://latest.testnets.gno.land${REGISTRY#gno.land}:census"

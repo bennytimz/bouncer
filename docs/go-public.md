@@ -5,9 +5,10 @@ web app says "report not public yet". On Dec 16 run these steps in order, in
 WSL from the repo root (`~/dev/bouncer`). About 15 minutes. Submit on
 DoraHacks on Dec 17 (`docs/submission.md`).
 
-Checked 2026-11-28: all 11 v3 attestations' reports are on the `reports`
-branch and their sha256 matches the on-chain hash (through the GitHub API,
-since the raw links 404 while the repo is private).
+Checked 2026-11-28: the reports of all 12 v3 attestations are on the
+`reports` branch and their sha256 matches the on-chain hash (through the
+GitHub API, since the raw links 404 while the repo is private). The latest,
+attestation 12, is Bouncer's own re-scan with all nine rules.
 
 ## 1. Make the repo public
 
@@ -40,6 +41,11 @@ git add .github/workflows/bot.yml
 git commit -m "ci(bot): run every 15 minutes again"
 git push
 ```
+
+Code scanning: from the next push on, the `gate` job in `ci.yml` also
+uploads its SARIF (it skips the upload while the repo is private). Check the
+repository's Security tab → Code scanning: a "bouncer" tool with no open
+alerts for our own packages.
 
 Check: within 15 minutes a run with event `schedule` appears:
 `gh run list --workflow bot.yml -L 3`. With no open requests it ends in a few

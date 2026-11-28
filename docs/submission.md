@@ -1,11 +1,13 @@
-# DoraHacks submission (draft)
+# DoraHacks submission
 
 Project name: **Bouncer**. Not "Gno"-prefixed, and nothing here implies an
 official Gno.land connection.
 
-Links to fill before submitting: demo video, public repo URL. Every testnet
-link below must resolve (lending desk and Training Grounds need the
-approver).
+Before submitting (Dec 17): upload `demo/video/bouncer-demo.mp4` to YouTube
+(title "Bouncer: no exploit, no claim", subtitles from
+`demo/video/bouncer-demo.srt`) and put its link in the table below; run
+`docs/go-public.md` first so the repository and report links resolve. Every
+other link below is live and was checked on 2026-11-28.
 
 ## Tagline (under 80 characters)
 
@@ -33,8 +35,8 @@ on-chain way to ask "is this safe enough for me?".
 
 One journey, live on the onyx-1 testnet:
 
-1. **Request.** The author asks for a scan from a gnoweb form on the
-   Noticeboard.
+1. **Request.** The author asks for a scan from the web app (Adena) or the
+   gnoweb Noticeboard form.
 2. **Scan.** The scanner bot (a GitHub Action) fetches the source from the
    chain and checks it against six rules taken from the security guide.
 3. **Prove.** For bugs with a generator (B01 leaked pointers, B03
@@ -43,7 +45,7 @@ One journey, live on the onyx-1 testnet:
    state changes without authority, the finding is **PROVEN**, with the
    attacker code and the before/after as evidence. If the exploit doesn't
    land, it stays a warning: never "safe".
-4. **Passport.** A gnoweb page per package: score, grade and verdict
+4. **Passport.** A page per package, in the web app and in gnoweb: score, grade and verdict
    (public, deterministic formula), each finding with its meaning, danger,
    fix and why the fix works, the proof, dependency trust, and every `/vN`
    side by side.
@@ -63,6 +65,11 @@ its own scan with **100, grade A**.
 
 ### Also
 
+- **Web app:** https://bouncer-scan.vercel.app reads everything live from
+  the registry: an explorer of every Passport, scan requests with a live
+  tracker, Wanted posters for each bug class, a policy builder that runs
+  `Check()` live, a badge maker, the Training Grounds and the census. It
+  holds no data of its own; gnoweb shows the same Passports without it.
 - **Live badge:** `Badge(pkgpath)` returns an inline SVG for any realm's
   page.
 - **Dependency trust:** the bot walks the on-chain import tree; each
@@ -88,14 +95,15 @@ found no issues with its current rules. It is not a guarantee of safety.
 ### Built with
 
 Go (scanner, prover, bot, CLI), Gno (registry realm, badge package, demo and
-practice realms), `gno test` for the proofs, gnoweb as the whole UI, GitHub
-Actions for the bot. Free tools only.
+practice realms), `gno test` for the proofs, gnoweb pages rendered by the
+realm, a Preact web app on Vercel reading the chain directly, GitHub Actions
+for the bot. Free tools only.
 
 ### Links
 
 | | |
 | --- | --- |
-| Demo video | _to add_ |
+| Demo video | YOUTUBE_LINK_HERE |
 | Web app | https://bouncer-scan.vercel.app |
 | Repository | https://github.com/bennytimz/bouncer |
 | Noticeboard | https://latest.testnets.gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v3 |

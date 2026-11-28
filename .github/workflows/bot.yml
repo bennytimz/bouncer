@@ -23,6 +23,9 @@ name: bot
 # (every 15 to 30 minutes) is a step in docs/go-public.md, so judges' scan
 # requests are answered automatically during judging.
 on:
+  # Dec 16 (docs/go-public.md step 2): uncomment the next two lines.
+  # schedule:
+  #   - cron: "*/15 * * * *"
   workflow_dispatch:
     inputs:
       dependencies:

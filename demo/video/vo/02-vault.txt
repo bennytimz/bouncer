@@ -1,1 +1,1 @@
-Here is a small vault. Its balances live in a private variable, so it looks safe. But this one getter, Ledger, hands out a live pointer to that storage. Any realm can call Set on it.
+Here is a small vault. Its balances live in a private variable, so it looks safe. But one getter, Ledger, hands out a live pointer to that storage, and any realm can call Set on it.

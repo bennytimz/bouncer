@@ -50,3 +50,8 @@ keys/
 /bouncer
 census-private/
 demo/video/samples/
+
+# demo video: generated files (rebuild with demo/video/README in script.md)
+demo/video/build/
+demo/video/node_modules
+demo/video/bouncer-demo.mp4

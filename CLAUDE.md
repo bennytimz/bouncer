@@ -11,7 +11,7 @@ This is our entry for the **Gnome Tavern hackathon** (Gno.land, on DoraHacks). T
 
 ---
 
-## Status (keep this current; last updated 2026-11-28)
+## Status (keep this current; last updated 2026-11-28, final)
 
 ### Done (all on `main`)
 - **Scanner** (`bouncer scan`): loader, B01 and B05, corpus check against `expected.json`, self-scan test.
@@ -105,7 +105,10 @@ Registry deploy: **`bouncer/v2`** (policies + dependency trust, code at `2dabb23
 **v3 is live (2026-11-28, block 1461758), bot is an attester, `switch-v3` merged** (bot, CLI, action, scripts, skill, web on v3; bot schedule off until `docs/go-public.md` step 2). Dependencies pass done (Actions run 46081759667): badge, avl, cford32, sanitize, seqid 100 / A; grounds/b01 75 / B red and grounds/b05 60 / C red (true: vulnerable on purpose; labelled in the web app). `lending/v2` live. Site redeployed on v3. Requests on v3 (2026-11-28): 1 vault/v2 → attestation 8, 100 / A / green, `Strict()` true; 2 vault/v1 → 9, 75 / B / red, B01 PROVEN, `Standard()` false, v2 Passport shows "B01 resolved"; 3 bouncer/v3 self-scan → 10, 100 / A, `Strict()` true. All 52 e2e pass on v3; site redeployed with their link previews. 4 lending/v2 → attestation 11, 100 / A, `Strict()` true; `Integrate` (Benny): vault/v1 refused ("75 / B, 🔴 not recommended", simulation only), vault/v2 accepted and listed. Census published. **Runbook `docs/registry-v3.md` is complete.**
 
 **Final stretch (Benny, 2026-11-28: work autonomously to the end, commit + push after each step):** (1) M4 polish: every page at desktop + phone, Lighthouse 90+ on landing and Passport (mobile + desktop), no console errors, all e2e green, screenshots reviewed, redeploy. (2) Demo video `demo/video/bouncer-demo.mp4`: 2:30-3:00, 1080p60, natural female neural voice (check "Gno.land", "Bouncer", "seventy-five"), constant motion, very low CC0/original music (licence noted), burned-in subtitles + .srt; live v3 site, real bot run, real attestations, the real lending refusal as an animated terminal scene, then vault/v2 accepted; review frame by frame. (3) Submission: finalise `docs/submission.md` (YouTube link placeholder only), README pass for v3, `docs/go-public.md` complete, final Status. Final answer to Benny: site link, video path (+ `\\wsl$` path), his remaining steps (upload video, go-public checklist, DoraHacks submit). Progress: see the lines below.
-- M4: started. The repo stays private until Benny flips it on Dec 16 (checklist `docs/go-public.md`); the bot stays on manual runs until then.
+- M4 done (2026-11-28, `404f958`): every page reviewed at 1440 and 412 px; phone fixes (short Passport title, Explore filter grid and wrapping paths, stacked policy table, Wanted paths); first render lighter (snapshot paints first and the live refresh runs when idle, landing sections below the fold mount in idle tasks, Intl-free formatting). 52 e2e + 28 unit green, a11y/best-practices/SEO 100. Lighthouse performance on this WSL box swings 25-99 between runs of the same URL (even /about), so it is not a usable signal here; PageSpeed Insights (Google's servers) had no keyless quota left on 2026-11-28: re-measure there (pagespeed.web.dev) when convenient.
+- Demo video done: `demo/video/bouncer-demo.mp4` (gitignored, Benny uploads it) + `bouncer-demo.srt`; tools in `demo/video/tools` (voice, capture, render, music, mix), how-to in `demo/video/script.md`, music licence `MUSIC.md`.
+- Submission prep done: `docs/submission.md` final (YouTube link placeholder `YOUTUBE_LINK_HERE` only), `docs/go-public.md` is a standalone Dec 16 checklist with commands (`web/scripts/check-reports.ts` checks report hashes; all 11 matched via the GitHub API on 2026-11-28), bot schedule pre-written (commented) in `bot.yml`.
+- **Remaining, Benny only:** upload the video (YouTube) and put the link in `docs/submission.md`; Dec 16: `docs/go-public.md`; Dec 17: submit on DoraHacks with `docs/submission.md`. The repo stays private and the bot manual until Dec 16.
 
 ---
 

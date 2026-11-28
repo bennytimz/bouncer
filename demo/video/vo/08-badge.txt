@@ -1,1 +1,1 @@
-One line of code puts a live badge on any page. And Bouncer passes its own check: one hundred, grade A.
+Any realm can make the same call, and the policy builder shows the answer live. One line of code puts a live badge on any page. The same check runs in CI as a GitHub Action, or from your coding agent. And Bouncer passes its own scan: one hundred, grade A.

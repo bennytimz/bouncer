@@ -1,0 +1,47 @@
+{
+  "safe": {
+    "package": "gno.land/r/bouncer/corpus/b11/safe",
+    "files": [
+      "counter.gno"
+    ],
+    "findings": []
+  },
+  "unseen": {
+    "package": "gno.land/r/bouncer/corpus/b11/unseen",
+    "files": [
+      "recent.gno"
+    ],
+    "findings": [
+      {
+        "rule": "B11",
+        "severity": "medium",
+        "file": "recent.gno",
+        "line": 17,
+        "column": 2,
+        "func": "Render",
+        "message": "Render calls lastPage.Set. Page views run Render as a query, which throws the write away, while any realm can call Render inside a transaction and have the write saved with no authority check.",
+        "fix": "Keep Render read-only. Move the write into a crossing function (func F(cur realm, ...)) that checks cur.IsCurrent().",
+        "guide": "Render is a read"
+      }
+    ]
+  },
+  "vulnerable": {
+    "package": "gno.land/r/bouncer/corpus/b11/vulnerable",
+    "files": [
+      "counter.gno"
+    ],
+    "findings": [
+      {
+        "rule": "B11",
+        "severity": "medium",
+        "file": "counter.gno",
+        "line": 19,
+        "column": 2,
+        "func": "Render",
+        "message": "Render changes views. Page views run Render as a query, which throws the write away, while any realm can call Render inside a transaction and have the write saved with no authority check.",
+        "fix": "Keep Render read-only. Move the write into a crossing function (func F(cur realm, ...)) that checks cur.IsCurrent().",
+        "guide": "Render is a read"
+      }
+    ]
+  }
+}

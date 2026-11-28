@@ -1,0 +1,47 @@
+{
+  "safe": {
+    "package": "gno.land/r/bouncer/corpus/b14/safe",
+    "files": [
+      "club.gno"
+    ],
+    "findings": []
+  },
+  "unseen": {
+    "package": "gno.land/r/bouncer/corpus/b14/unseen",
+    "files": [
+      "raffle.gno"
+    ],
+    "findings": [
+      {
+        "rule": "B14",
+        "severity": "medium",
+        "file": "raffle.gno",
+        "line": 30,
+        "column": 2,
+        "func": "Draw",
+        "message": "Draw walks every entry of tickets, which any caller can grow through Buy. Each entry costs gas, so enough entries make Draw fail for good.",
+        "fix": "Bound the work per call: iterate a page at a time (IterateByOffset with a fixed count, or a stored cursor), or keep a running total updated in Buy instead of recomputing it.",
+        "guide": "review §11"
+      }
+    ]
+  },
+  "vulnerable": {
+    "package": "gno.land/r/bouncer/corpus/b14/vulnerable",
+    "files": [
+      "club.gno"
+    ],
+    "findings": [
+      {
+        "rule": "B14",
+        "severity": "medium",
+        "file": "club.gno",
+        "line": 30,
+        "column": 2,
+        "func": "CloseRound",
+        "message": "CloseRound walks every entry of members, which any caller can grow through Join. Each entry costs gas, so enough entries make CloseRound fail for good.",
+        "fix": "Bound the work per call: iterate a page at a time (IterateByOffset with a fixed count, or a stored cursor), or keep a running total updated in Join instead of recomputing it.",
+        "guide": "review §11"
+      }
+    ]
+  }
+}

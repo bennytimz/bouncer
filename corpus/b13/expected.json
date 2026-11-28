@@ -1,0 +1,47 @@
+{
+  "safe": {
+    "package": "gno.land/r/bouncer/corpus/b13/safe",
+    "files": [
+      "greeter.gno"
+    ],
+    "findings": []
+  },
+  "unseen": {
+    "package": "gno.land/r/bouncer/corpus/b13/unseen",
+    "files": [
+      "profiles.gno"
+    ],
+    "findings": [
+      {
+        "rule": "B13",
+        "severity": "medium",
+        "file": "profiles.gno",
+        "line": 25,
+        "column": 49,
+        "func": "Render",
+        "message": "Render writes name, text from the URL path, into its Markdown unescaped: anyone can craft a link to this realm's page that adds their own headings, links or images to it.",
+        "fix": "Escape it with sanitize.InlineText (gno.land/p/nt/markdown/sanitize/v0), or write only values Render looked up itself.",
+        "guide": "review §10"
+      }
+    ]
+  },
+  "vulnerable": {
+    "package": "gno.land/r/bouncer/corpus/b13/vulnerable",
+    "files": [
+      "greeter.gno"
+    ],
+    "findings": [
+      {
+        "rule": "B13",
+        "severity": "medium",
+        "file": "greeter.gno",
+        "line": 8,
+        "column": 23,
+        "func": "Render",
+        "message": "Render writes path, text from the URL path, into its Markdown unescaped: anyone can craft a link to this realm's page that adds their own headings, links or images to it.",
+        "fix": "Escape it with sanitize.InlineText (gno.land/p/nt/markdown/sanitize/v0), or write only values Render looked up itself.",
+        "guide": "review §10"
+      }
+    ]
+  }
+}

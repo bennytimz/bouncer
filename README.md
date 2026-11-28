@@ -239,6 +239,15 @@ TestCorpusProven`); CI fails if it does not match the code.
 | `corpus/b08/vulnerable` | B08 | `guestbook.gno:19` | STATIC WARNING (no generator) |
 | `corpus/b10/safe` | B10 | — | no findings |
 | `corpus/b10/vulnerable` | B10 | `vip.gno:6` | STATIC WARNING (no generator) |
+| `corpus/b11/safe` | B11 | — | no findings |
+| `corpus/b11/unseen` | B11 | `recent.gno:17` | STATIC WARNING (no generator) |
+| `corpus/b11/vulnerable` | B11 | `counter.gno:19` | STATIC WARNING (no generator) |
+| `corpus/b13/safe` | B13 | — | no findings |
+| `corpus/b13/unseen` | B13 | `profiles.gno:25` | STATIC WARNING (no generator) |
+| `corpus/b13/vulnerable` | B13 | `greeter.gno:8` | STATIC WARNING (no generator) |
+| `corpus/b14/safe` | B14 | — | no findings |
+| `corpus/b14/unseen` | B14 | `raffle.gno:30` | STATIC WARNING (no generator) |
+| `corpus/b14/vulnerable` | B14 | `club.gno:30` | STATIC WARNING (no generator) |
 <!-- corpus:end -->
 
 The generators never reuse the hand-written spike tests in the corpus. The

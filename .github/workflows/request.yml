@@ -1,0 +1,64 @@
+# Files a scan request (RequestScan) for one deployed package, signed with
+# the bot key from secrets, so the next bot run re-attests it with the
+# current rules. Manual only; testnet.
+name: request
+on:
+  workflow_dispatch:
+    inputs:
+      pkgpath:
+        description: Package path to request a scan of
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: "1.27.4"
+  GNO_COMMIT: fc79041f4cd1a7b3ed4b316dc5ac14162eb78730 # v1.8.0-rc.1, what onyx-1 runs
+  RPC: https://rpc.onyx.testnets.gno.land:443
+  CHAIN_ID: onyx-1
+  REGISTRY: gno.land/r/g19wmd95cwm3s0w0c5592tgu3zh4zgrtlggvugnj/bouncer/v3
+
+jobs:
+  request:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+      - name: Restore gno toolchain
+        id: gno-toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/gno
+            ~/go/bin/gno
+            ~/go/bin/gnokey
+          key: gno-bot-${{ runner.os }}-go${{ env.GO_VERSION }}-${{ env.GNO_COMMIT }}
+      - name: Build gno toolchain
+        if: steps.gno-toolchain.outputs.cache-hit != 'true'
+        run: |
+          git init -q ~/gno
+          cd ~/gno
+          git remote add origin https://github.com/gnolang/gno.git
+          git fetch -q --depth 1 origin "$GNO_COMMIT"
+          git checkout -q FETCH_HEAD
+          make install.gno install.gnokey
+      - name: RequestScan
+        env:
+          PKGPATH: ${{ inputs.pkgpath }}
+          BOUNCER_BOT_MNEMONIC: ${{ secrets.BOUNCER_BOT_MNEMONIC }}
+          BOUNCER_KEY_PASSWORD: ${{ secrets.BOUNCER_KEY_PASSWORD }}
+        run: |
+          [[ "$PKGPATH" =~ ^gno\.land/[rp]/[a-z0-9_./]+$ ]] || { echo "bad pkgpath" >&2; exit 1; }
+          export PATH="$HOME/go/bin:$PATH"
+          home="$RUNNER_TEMP/gnokey"
+          printf '%s\n%s\n%s\n' "$BOUNCER_BOT_MNEMONIC" "$BOUNCER_KEY_PASSWORD" "$BOUNCER_KEY_PASSWORD" \
+            | gnokey add bouncer-bot -recover -insecure-password-stdin -home "$home" >/dev/null
+          unset BOUNCER_BOT_MNEMONIC
+          printf '%s\n' "$BOUNCER_KEY_PASSWORD" | gnokey maketx call -pkgpath "$REGISTRY" -func RequestScan -args "$PKGPATH" \
+            -gas-fee 1000000ugnot -gas-wanted 20000000 -insecure-password-stdin -home "$home" \
+            -broadcast -chainid "$CHAIN_ID" -remote "$RPC" bouncer-bot
+          rm -rf "$home"

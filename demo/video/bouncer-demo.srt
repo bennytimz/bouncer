@@ -1,0 +1,231 @@
+1
+00:00:01,400 --> 00:00:03,365
+Every tavern has a bouncer.
+
+2
+00:00:03,394 --> 00:00:06,259
+On Gno.land, this one checks realms
+
+3
+00:00:06,259 --> 00:00:08,536
+before anyone trusts them.
+
+4
+00:00:08,564 --> 00:00:10,347
+Not an AI opinion:
+
+5
+00:00:10,347 --> 00:00:11,335
+evidence.
+
+6
+00:00:11,363 --> 00:00:12,834
+Its rule is simple:
+
+7
+00:00:12,834 --> 00:00:14,910
+no exploit, no claim.
+
+8
+00:00:15,810 --> 00:00:17,488
+Here is a small vault.
+
+9
+00:00:17,518 --> 00:00:20,083
+Its balances live in a private variable,
+
+10
+00:00:20,083 --> 00:00:21,474
+so it looks safe.
+
+11
+00:00:21,502 --> 00:00:24,783
+But one getter, Ledger, hands out a live pointer
+
+12
+00:00:24,783 --> 00:00:28,382
+to that storage, and any realm can call Set on it.
+
+13
+00:00:29,282 --> 00:00:31,859
+The author asks Bouncer for a check.
+
+14
+00:00:31,889 --> 00:00:35,683
+One form, one transaction, recorded on chain.
+
+15
+00:00:36,583 --> 00:00:39,016
+The scanner bot picks up the request.
+
+16
+00:00:39,046 --> 00:00:41,950
+It finds the leak, then writes an attacker realm
+
+17
+00:00:41,950 --> 00:00:44,305
+and runs it against this exact code.
+
+18
+00:00:44,332 --> 00:00:47,221
+An honest user deposits one GNOT.
+
+19
+00:00:47,249 --> 00:00:50,711
+The attacker copies that balance to its own address.
+
+20
+00:00:50,739 --> 00:00:54,148
+The ledger changed, so the finding is proven.
+
+21
+00:00:54,176 --> 00:00:56,857
+Seventy-five out of a hundred, grade B.
+
+22
+00:00:56,884 --> 00:00:59,775
+The grade looks fine, but the bug is proven,
+
+23
+00:00:59,775 --> 00:01:01,564
+so the verdict is red.
+
+24
+00:01:02,264 --> 00:01:04,660
+Every finding explains what it means,
+
+25
+00:01:04,660 --> 00:01:07,458
+why it is dangerous, and how to fix it.
+
+26
+00:01:07,488 --> 00:01:10,196
+The attacker's code, and the ledger before
+
+27
+00:01:10,196 --> 00:01:13,691
+and after the attack, are right there as evidence.
+
+28
+00:01:14,591 --> 00:01:16,738
+The fix ships as version two.
+
+29
+00:01:16,767 --> 00:01:19,046
+Packages on Gno can't be overwritten,
+
+30
+00:01:19,046 --> 00:01:22,586
+so every attestation stays true for that exact code.
+
+31
+00:01:22,614 --> 00:01:24,995
+Version two has no findings:
+
+32
+00:01:25,101 --> 00:01:28,667
+one hundred out of a hundred, grade A, green.
+
+33
+00:01:28,694 --> 00:01:31,773
+The version history shows the bug resolved.
+
+34
+00:01:32,673 --> 00:01:35,405
+Now the part that matters to integrators.
+
+35
+00:01:35,435 --> 00:01:37,818
+This lending desk only accepts vaults
+
+36
+00:01:37,818 --> 00:01:40,394
+that pass Bouncer's Standard policy,
+
+37
+00:01:40,487 --> 00:01:43,910
+checked on chain, inside its own transaction.
+
+38
+00:01:43,938 --> 00:01:47,999
+Version one is refused, and the error says exactly why.
+
+39
+00:01:48,026 --> 00:01:50,167
+Version two is accepted.
+
+40
+00:01:52,867 --> 00:01:55,093
+Any realm can make the same call,
+
+41
+00:01:55,093 --> 00:01:57,904
+and the policy builder shows the answer live.
+
+42
+00:01:57,934 --> 00:02:01,227
+One line of code puts a live badge on any page.
+
+43
+00:02:01,254 --> 00:02:04,575
+In CI, the same check runs as a GitHub Action,
+
+44
+00:02:04,575 --> 00:02:07,060
+with findings in GitHub code scanning,
+
+45
+00:02:07,075 --> 00:02:12,086
+and coding agents get it through Bouncer's MCP server.
+
+46
+00:02:12,114 --> 00:02:14,638
+And Bouncer passes its own scan:
+
+47
+00:02:14,705 --> 00:02:16,885
+one hundred, grade A.
+
+48
+00:02:17,785 --> 00:02:19,098
+Want to practise?
+
+49
+00:02:19,128 --> 00:02:20,326
+Break a Training Ground
+
+50
+00:02:20,326 --> 00:02:22,720
+and claim your place on the hunters board.
+
+51
+00:02:22,748 --> 00:02:24,413
+Precision is measured:
+
+52
+00:02:24,505 --> 00:02:29,699
+zero false alarms across all 328 Gno example packages,
+
+53
+00:02:29,753 --> 00:02:31,874
+every finding checked by hand.
+
+54
+00:02:31,901 --> 00:02:32,865
+On mainnet,
+
+55
+00:02:32,865 --> 00:02:35,729
+we scanned the fifty-five most active realms,
+
+56
+00:02:35,729 --> 00:02:37,941
+and publish totals only.
+
+57
+00:02:37,969 --> 00:02:38,996
+Bouncer.
+
+58
+00:02:39,024 --> 00:02:41,242
+No exploit, no claim.

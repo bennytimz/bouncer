@@ -22,7 +22,7 @@ name: bot
 on:
   # Dec 16 (docs/go-public.md step 2): uncomment the next two lines.
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
     inputs:
       dependencies:

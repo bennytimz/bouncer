@@ -60,7 +60,7 @@ export const config = {
 
   // Full JSON reports. The repo is private until Dec 16, so fetching them
   // fails until then; the app says "report not public yet".
-  reportsPublic: false,
+  reportsPublic: true,
   repo: 'https://github.com/bennytimz/bouncer',
   guide: 'https://docs.gno.land/resources/gno-security-guide',
 } as const
